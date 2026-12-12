@@ -3,6 +3,8 @@ import process from 'node:process';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { profanityDictionary } from '../utils/profanityDict.js';
+import { getCfBindings } from '../utils/cfBindings.js';
+import { aiCardsFromD1 } from '../utils/d1Catalog.js';
 
 // AniList GraphQL query for searching anime
 const ANILIST_QUERY = `
@@ -528,6 +530,16 @@ ${profanityBlock}
     const hasIntent = (p) => !!(p && (p.search || p.genre_in?.length || p.tag_in?.length || p.sort || p.yearRange || p.format_in || p.genre_not_in?.length || p.surpriseMe));
 
     const fetchAniList = async (variables) => {
+      // On Cloudflare AniList refuses the Worker's IP, and unlike browse
+      // there is no browser fallback behind the AI route — without this the
+      // chat simply returns no cards. The D1 catalogue answers the same
+      // variables (genres, format, season, year, score, watched-title
+      // exclusion, title search) in the same card shape, so the relaxation
+      // ladder below is untouched. Tags/status are not stored and are
+      // ignored there; see utils/d1Catalog.js. No D1 binding (Render,
+      // local) keeps the original AniList call.
+      const { DB } = getCfBindings();
+      if (DB) return aiCardsFromD1(DB, variables);
       let lastErr;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {

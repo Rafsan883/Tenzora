@@ -1,4 +1,8 @@
 import axios from 'axios';
+import { getCfBindings } from '../utils/cfBindings.js';
+import {
+  browseFromD1, catalogCacheKey, readCatalogCache, unsupportedBrowseReason, writeCatalogCache,
+} from '../utils/d1Catalog.js';
 
 const ANILIST_URL = 'https://graphql.anilist.co';
 const ANILIST_HEADERS = {
@@ -218,17 +222,67 @@ function pageResponse(page, variables) {
 
 function sendProviderError(res, error, label) {
   console.error(`[AniList] ${label} failed:`, error.message);
+  // Never cacheable: the frontend's browser-direct AniList fallback runs on
+  // this non-2xx, and a cached 502 would suppress it.
+  res.set('Cache-Control', 'no-store');
   return res.status(502).json({ success: false, message: `AniList ${label} is unavailable` });
 }
 
-export async function browseAnime(req, res) {
-  const variables = normalizeBrowseVariables(req.query);
-  try {
-    const data = await requestAniList(BROWSE_QUERY, variables);
-    return res.json(pageResponse(data?.Page, variables));
-  } catch (error) {
-    return sendProviderError(res, error, 'browse');
+// Cloudflare path (AniList refuses Worker egress IPs). Returns the response
+// payload when the D1 catalogue can answer correctly and non-empty, and
+// null when it cannot — see utils/d1Catalog.js for the full rule. A null
+// here MUST become the original 502, never an empty 200: the frontend
+// caches a 200 for 2 hours and skips its working browser-direct AniList
+// fallback, so an empty success is the only outcome that shows the user
+// nothing.
+async function catalogPage(kind, variables) {
+  const { DB, ANIKO_CACHE } = getCfBindings();
+  const reason = unsupportedBrowseReason(variables);
+  if (reason) {
+    console.log(`[AniList] ${kind} left to the browser fallback: ${reason}`);
+    return null;
   }
+  const key = await catalogCacheKey(kind, variables);
+  const cached = await readCatalogCache(ANIKO_CACHE, key);
+  if (cached) return cached;
+  const payload = await browseFromD1(DB, variables);
+  if (!payload) {
+    console.log(`[AniList] ${kind} matched nothing in the catalogue; left to the browser fallback`);
+    return null;
+  }
+  await writeCatalogCache(ANIKO_CACHE, key, payload);
+  return { payload, source: 'd1' };
+}
+
+function sendCatalogPage(res, { payload, source }) {
+  res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+  res.set('X-Tenzora-Source', source);
+  return res.json(payload);
+}
+
+// Shared browse/search flow. Without a D1 binding (Render, local Node) the
+// original server-side AniList call runs exactly as before, so rollback to
+// Render needs no code change.
+async function animePage(req, res, kind, variables) {
+  if (!getCfBindings().DB) {
+    try {
+      const data = await requestAniList(BROWSE_QUERY, variables);
+      return res.json(pageResponse(data?.Page, variables));
+    } catch (error) {
+      return sendProviderError(res, error, kind);
+    }
+  }
+  try {
+    const page = await catalogPage(kind, variables);
+    if (page) return sendCatalogPage(res, page);
+  } catch (error) {
+    console.error(`[AniList] ${kind} catalogue read failed:`, error.message);
+  }
+  return sendProviderError(res, new Error('catalogue cannot answer this query'), kind);
+}
+
+export async function browseAnime(req, res) {
+  return animePage(req, res, 'browse', normalizeBrowseVariables(req.query));
 }
 
 export async function searchAnime(req, res) {
@@ -236,12 +290,7 @@ export async function searchAnime(req, res) {
   if (!query) return res.json(pageResponse(null, { page: 1, perPage: 15 }));
 
   const variables = { page: 1, perPage: 15, search: query, isAdult: false };
-  try {
-    const data = await requestAniList(BROWSE_QUERY, variables);
-    return res.json(pageResponse(data?.Page, variables));
-  } catch (error) {
-    return sendProviderError(res, error, 'search');
-  }
+  return animePage(req, res, 'search', variables);
 }
 
 function timestampSeconds(value) {
@@ -267,6 +316,13 @@ function scheduleBounds(query) {
   return { start, end };
 }
 
+// SCHEDULE IS DELIBERATELY UNCHANGED. The catalogue stores no airing
+// timestamps, so any D1 "schedule" would be invented times — and a 200
+// would stop the frontend asking AniList. On Cloudflare this call fails,
+// the original 502 goes out, and getSchedule() in the frontend retries its
+// proxy and then graphql.anilist.co from the user's browser, which returns
+// the exact airing times. Slower by one failed request, correct always.
+// Do not "fix" this with catalogue data.
 export async function animeSchedule(req, res) {
   const bounds = scheduleBounds(req.query);
   if (!bounds) return res.status(400).json({ success: false, message: 'A valid schedule start and end are required' });

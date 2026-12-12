@@ -3,6 +3,13 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "64b254af-eb9b-4853-b4ec-5afe0a50fc38",
+      "database_name": "tenzora-seo"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
@@ -11,6 +18,12 @@
       }
     ]
   },
+  "kv_namespaces": [
+    {
+      "binding": "ANIKO_CACHE",
+      "id": "7256af183c224223ae9c90a024843aa9"
+    }
+  ],
   "main": "worker.js",
   "migrations": [
     {

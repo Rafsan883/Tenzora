@@ -3,6 +3,7 @@
 // Data stays in MongoDB Atlas; DO keeps the Mongoose connection warm.
 import { DurableObject } from 'cloudflare:workers';
 import { handleAsNodeRequest } from 'cloudflare:node';
+import { setCfBindings } from './src/utils/cfBindings.js';
 
 const PORT = 5001;
 
@@ -12,6 +13,12 @@ export class BackendCore extends DurableObject {
       if (typeof value === 'string') process.env[key] ??= value;
     }
     process.env.CF_WORKER = 'true';
+    // D1 (tenzora-seo catalogue) + KV (ANIKO_CACHE) are objects, not strings,
+    // so the process.env loop above cannot carry them. Hand them to the
+    // Express app before it is imported; controllers read them through
+    // src/utils/cfBindings.js and fall back to their original behaviour when
+    // a binding is absent. Bindings are declared in wrangler.jsonc.
+    setCfBindings(this.env);
     this.ready ??= (async () => {
       const [{ default: app }, { default: connectDB }] = await Promise.all([
         import('./src/app.js'),
