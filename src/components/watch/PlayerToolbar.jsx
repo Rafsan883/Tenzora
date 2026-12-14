@@ -4,6 +4,7 @@ import {
   Heart, Flag, MessageSquare, Mic, Users, Clock, Monitor
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { NUMBERED_SERVERS, NAMED_SERVERS, CLASSIC_SERVERS_LABEL, NAKAMA_SERVERS_LABEL } from "../../constants/servers";
 
 export default function PlayerToolbar({
   isFocusMode, setIsFocusMode,
@@ -239,22 +240,51 @@ export default function PlayerToolbar({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {[1, 2, 3, 4, 5, 6, 7].map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setActiveServer(s)}
-                  disabled={wtRoom && s !== 1}
-                  className={`px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all flex-shrink-0 font-mono ${activeServer === s
-                    ? "bg-discord-600 border-discord-600 text-white"
-                    : wtRoom && s !== 1
-                      ? "border-transparent text-white/20 cursor-not-allowed bg-transparent"
+            <div className="flex flex-col gap-2 w-full sm:w-auto">
+              {/* Classic servers (Server 1-6): 4 on top, 2 below */}
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 font-mono text-center sm:text-left">
+                {CLASSIC_SERVERS_LABEL}
+              </p>
+              <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
+                {NUMBERED_SERVERS.map((server) => (
+                  <button
+                    key={server.id}
+                    onClick={() => setActiveServer(server.id)}
+                    className={`px-1.5 sm:px-4 py-1.5 sm:py-2 min-h-[38px] sm:min-h-0 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
+                      ? "bg-discord-600 border-discord-600 text-white"
                       : "border-white/10 text-white/60 hover:text-white hover:border-white/20 bg-[#09090b]"
-                    }`}
-                >
-                  SERVER {s}
-                </button>
-              ))}
+                      }`}
+                  >
+                    {server.label}
+                  </button>
+                ))}
+              </div>
+              {/* Nakama servers: Luffy Zoro Sanji Jinbe / Ace Sabo.
+                  All are allowed in Watch2Gather; the player adapter
+                  decides full sync (native HLS/MP4) vs manual (iframe). */}
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-discord-500/80 font-mono text-center sm:text-left mt-1">
+                {NAKAMA_SERVERS_LABEL}
+              </p>
+              <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
+                {NAMED_SERVERS.map((server) => (
+                  <button
+                    key={server.id}
+                    onClick={() => setActiveServer(server.id)}
+                    title={`${server.label} — Watch Together supported`}
+                    className={`px-1.5 sm:px-4 py-1.5 sm:py-2 min-h-[38px] sm:min-h-0 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
+                      ? "bg-discord-600 border-discord-600 text-white"
+                      : "border-discord-600/40 text-white/70 hover:text-white hover:border-discord-600/70 bg-[#09090b]"
+                      }`}
+                  >
+                    {server.label}
+                  </button>
+                ))}
+              </div>
+              {wtRoom && (
+                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/50 font-mono">
+                  Watch Together · {wtRoom.syncLabel || "Full sync on native player, manual on embed"}
+                </p>
+              )}
             </div>
           </div>
         </section>

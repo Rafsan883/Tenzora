@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { ANILIST_URL } from '../services/api';
+import { namedServer } from '../constants/servers';
 
 /**
  * useStreamFetch
@@ -87,7 +88,7 @@ export function useStreamFetch({
       try {
         let url = "";
         let resolvedAnilistId = anime?.anilistId || (!anime?.isMAL && !isMal ? anime?.id || id : null);
-        if (!resolvedAnilistId && [1, 4, 5, 6, 7].includes(activeServer)) {
+        if (!resolvedAnilistId && ([1, 4, 5, 6, 7].includes(activeServer) || namedServer(activeServer))) {
           const mapping = await fetch(ANILIST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal, body: JSON.stringify({ query: 'query ($idMal: Int) { Media(idMal: $idMal, type: ANIME) { id } }', variables: { idMal: Number(anime?.idMal || id) } }) });
           if (!mapping.ok) throw new Error('Could not map this MAL title to AniList. Try the MAL server.');
           const data = await mapping.json();
@@ -95,16 +96,20 @@ export function useStreamFetch({
           resolvedAnilistId = data.data?.Media?.id;
         }
 
-        // --- SERVER 1: ANIKO HLS SERVER ---
-        if (activeServer === 1) {
+        // --- SERVER 1 + NAKAMA NAMED SERVERS: same native HLS code path ---
+        // Named servers use the identical contract as Server 1:
+        // GET {endpoint}/api/watch/{anilistId}/{sub|dub}/{episode}?mode=hls|embed
+        // -> { <key>: { streams:[{url,type,referer?}], subtitles:[], intro, outro } }
+        if (activeServer === 1 || namedServer(activeServer)) {
+          const named = namedServer(activeServer);
           const langParam = playerLang.toLowerCase() === "dub" ? "dub" : "sub";
           const anilistId = resolvedAnilistId;
-          const anikoBase = import.meta.env.VITE_ANIKO_SERVER_API;
+          const anikoBase = named ? import.meta.env[named.endpointEnv] : import.meta.env.VITE_ANIKO_SERVER_API;
           
           if (anilistId && anikoBase) {
               const mode = isWatch2GetherMode ? 'hls' : 'embed';
               const res = await fetch(`${anikoBase}/api/watch/${anilistId}/${langParam}/${activeEpisode}?mode=${mode}`, { signal });
-             if (!res.ok) throw new Error("Aniko API failed");
+             if (!res.ok) throw new Error(named ? `${named.label} API failed` : "Aniko API failed");
               const json = await res.json();
               if (cancelled) return;
              const key = Object.keys(json)[0];
@@ -129,7 +134,8 @@ export function useStreamFetch({
 
                  // Instead of an iframe URL, we inject the sources and subtitles directly into streamData
                  setStreamData({
-                     server_name: "SERVER 1 (Aniko)",
+                     server_name: named ? named.label : "SERVER 1 (Aniko)",
+                     ...(named ? { endpointBase: anikoBase } : {}),
                      lang: langParam,
                      sources: [{ url: hlsStream.url, type: hlsStream.type }],
                      subtitles: data.subtitles || [],
@@ -139,10 +145,10 @@ export function useStreamFetch({
                  });
                  url = hlsStream.url;
              } else {
-                 setFetchError("No streams found on Server 1 for this episode.");
+                 setFetchError(named ? `No streams found on ${named.label} for this episode.` : "No streams found on Server 1 for this episode.");
              }
           } else {
-             setFetchError("AniList ID or Server Config missing for Server 1.");
+             setFetchError(named ? `AniList ID or ${named.endpointEnv} missing for ${named.label}.` : "AniList ID or Server Config missing for Server 1.");
           }
         }
 

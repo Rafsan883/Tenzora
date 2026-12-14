@@ -38,6 +38,7 @@ import ShareBanner from "../components/common/ShareBanner";
 import ReportModal from "../components/watch/ReportModal";
 import VideoPlayerSection from "../components/watch/VideoPlayerSection";
 import { AdBanner300x250 } from "../components/common/AdBanner";
+import { roomSourceState, sourceChangeToApply, syncBadge } from "../utils/w2gPlayerAdapter";
 
 
 
@@ -269,6 +270,15 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
 
     socket.on('wt_sync_state', (newState) => {
       setWtRoom(prev => prev ? { ...prev, state: newState } : null);
+      const srcChange = sourceChangeToApply(
+        { server: activeServerRef.current, lang: playerLangRef.current, episode: activeEpisodeRef.current },
+        newState?.source
+      );
+      if (srcChange) {
+        setActiveServer(srcChange.server);
+        setPlayerLang(srcChange.lang);
+        if (srcChange.episode != null) setActiveEpisode(srcChange.episode);
+      }
       if (videoRef.current) {
         // Non-host: always force-sync to host's exact time
         const currentTime = videoRef.current.getCurrentTime() || 0;
@@ -318,7 +328,10 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
             alert(res.error);
           } else {
             if (res.animeId) setOverrideId(res.animeId);
-            setActiveServer(1);
+            if (res.state?.source) {
+              setActiveServer(res.state.source.server);
+              setPlayerLang(res.state.source.lang || "sub");
+            }
             setWtRoom({ roomId: wtRoomParam, hostId: res.hostId, members: res.members, state: res.state, isHost: res.isHost });
             if (res.state.episode !== activeEpisode) {
               setActiveEpisode(res.state.episode);
@@ -334,6 +347,14 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, wtRoomParam]);
 
+  const activeServerRef = useRef(activeServer);
+  const activeSubServerRef = useRef(activeSubServer);
+  const playerLangRef = useRef(playerLang);
+  const activeEpisodeRef = useRef(activeEpisode);
+  useEffect(() => { activeServerRef.current = activeServer; }, [activeServer]);
+  useEffect(() => { activeSubServerRef.current = activeSubServer; }, [activeSubServer]);
+  useEffect(() => { playerLangRef.current = playerLang; }, [playerLang]);
+  useEffect(() => { activeEpisodeRef.current = activeEpisode; }, [activeEpisode]);
   const lastEmittedEpisode = useRef(activeEpisode);
   useEffect(() => {
     if (wtRoom?.isHost && wtSocketRef.current?.connected && lastEmittedEpisode.current !== activeEpisode) {
@@ -344,11 +365,6 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
 
   const handleCreateWtRoom = () => {
     if (!user) return setShowLoginModal(true);
-    if (activeServer !== 1) {
-      alert("Watch Together only supports Server 1. Switching you to Server 1.");
-      setActiveServer(1);
-    }
-
     if (!wtSocketRef.current?.connected) {
       return alert("Connecting to Watch Together Server... Please wait a moment and try again. If this persists, ensure watch2gether-service is running on port 8081.");
     }
@@ -356,6 +372,7 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
     wtSocketRef.current?.timeout(5000).emit('create_wt_room', {
       animeId: id,
       episode: activeEpisode,
+      source: roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode }),
       animeTitle: getTitle(anime.title),
       animeCover: anime.coverImage?.extraLarge || anime.coverImage?.large
     }, (err, res) => {
@@ -370,11 +387,6 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
 
   const handleScheduleWtRoom = () => {
     if (!user) return setShowLoginModal(true);
-    if (activeServer !== 1) {
-      alert("Watch Together only supports Server 1. Switching you to Server 1.");
-      setActiveServer(1);
-    }
-
     if (!wtSocketRef.current?.connected) {
       return alert("Connecting to Watch Together Server... Please wait a moment and try again.");
     }
@@ -388,6 +400,7 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
     wtSocketRef.current?.timeout(5000).emit('create_wt_room', {
       animeId: id,
       episode: activeEpisode,
+      source: roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode }),
       animeTitle: getTitle(anime.title),
       animeCover: anime.coverImage?.extraLarge || anime.coverImage?.large,
       scheduledFor
@@ -438,19 +451,19 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
   // VideoPlayer Callbacks for W2G Sync
   const onPlay = () => {
     if (wtRoom && wtRoom.isHost) {
-      wtSocketRef.current?.emit('wt_sync_state', { playing: true, time: videoRef.current?.getCurrentTime() || 0 });
+      wtSocketRef.current?.emit('wt_sync_state', { playing: true, time: videoRef.current?.getCurrentTime() || 0, source: roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode }) });
     }
   };
 
   const onPause = () => {
     if (wtRoom && wtRoom.isHost) {
-      wtSocketRef.current?.emit('wt_sync_state', { playing: false, time: videoRef.current?.getCurrentTime() || 0 });
+      wtSocketRef.current?.emit('wt_sync_state', { playing: false, time: videoRef.current?.getCurrentTime() || 0, source: roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode }) });
     }
   };
 
   const onSeeked = () => {
     if (wtRoom && wtRoom.isHost) {
-      wtSocketRef.current?.emit('wt_sync_state', { playing: wtRoom?.state?.playing || false, time: videoRef.current?.getCurrentTime() || 0 });
+      wtSocketRef.current?.emit('wt_sync_state', { playing: wtRoom?.state?.playing || false, time: videoRef.current?.getCurrentTime() || 0, source: roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode }) });
     }
   };
 
@@ -461,7 +474,7 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
       if (videoRef.current && wtSocketRef.current?.connected) {
         const time = videoRef.current.getCurrentTime() || 0;
         const playing = !videoRef.current.paused;
-        wtSocketRef.current.emit('wt_sync_state', { playing, time });
+        wtSocketRef.current.emit('wt_sync_state', { playing, time, source: roomSourceState({ activeServer: activeServerRef.current, activeSubServer: activeSubServerRef.current, playerLang: playerLangRef.current, episode: activeEpisodeRef.current }) });
       }
     }, 3000);
     return () => clearInterval(interval);
@@ -473,6 +486,21 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
       wtSocketRef.current?.emit('wt_change_episode', activeEpisode);
     }
   }, [activeEpisode, wtRoom]);
+
+  // Host server/language change in a room -> members follow same source
+  const lastEmittedSource = useRef(null);
+  useEffect(() => {
+    if (!wtRoom?.isHost || !wtSocketRef.current?.connected) return;
+    const source = roomSourceState({ activeServer, activeSubServer, playerLang, episode: activeEpisode });
+    const key = JSON.stringify(source);
+    if (lastEmittedSource.current === key) return;
+    lastEmittedSource.current = key;
+    wtSocketRef.current.emit('wt_sync_state', {
+      playing: wtRoom?.state?.playing || false,
+      time: videoRef.current?.getCurrentTime() || 0,
+      source,
+    });
+  }, [activeServer, activeSubServer, playerLang, activeEpisode, wtRoom?.isHost]);
 
 
   const { data: anime, isLoading } = useQuery({
@@ -1001,7 +1029,7 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
             </section>
 
             {/* Sub-Server Selector for Server 1 and 4 */}
-            {!(wtRoom && !wtRoom.isHost) && (activeServer === 1 || activeServer === 4) && streamData?.all_streams && streamData.all_streams.length > 1 && (
+            {!(wtRoom && !wtRoom.isHost) && (activeServer === 1 || activeServer === 4 || typeof activeServer === 'string') && streamData?.all_streams && streamData.all_streams.length > 1 && (
               <div className="bg-[#0a0a0a] border-b border-x border-white/15">
                 <button
                   onClick={() => setShowSubServers(prev => !prev)}
@@ -1049,7 +1077,7 @@ export default function Watch({ isWatch2GetherMode, resolvedCatalog = null, cano
               activeServer={activeServer} setActiveServer={setActiveServer}
               isBookmarked={isBookmarked} isWatchlistLoading={isWatchlistLoading}
               handleToggleBackendWatchlist={handleToggleBackendWatchlist}
-              wtRoom={wtRoom}
+              wtRoom={wtRoom ? { ...wtRoom, syncLabel: syncBadge(streamData, activeSubServer).label.replace("Watch Together · ", "") } : wtRoom}
               handleCreateWtRoom={handleCreateWtRoom}
               handleScheduleWtRoom={handleScheduleWtRoom}
               showWatchlistDropdown={showWatchlistDropdown} setShowWatchlistDropdown={setShowWatchlistDropdown}

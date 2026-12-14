@@ -109,7 +109,7 @@ export default function VideoPlayerSection({
     let isIframe = false;
     let currentIframeUrl = streamUrl;
 
-    if ((activeServer === 1 || activeServer === 6) && streamData?.all_streams) {
+    if ((activeServer === 1 || activeServer === 6 || typeof activeServer === 'string') && streamData?.all_streams) {
         // For Server 1, prefer embed streams (flixcloud's built-in player handles decryption)
         // Fall back to HLS if no embeds available
         const currentStream = streamData.all_streams[activeSubServer] || streamData.all_streams[0];
@@ -119,8 +119,9 @@ export default function VideoPlayerSection({
             currentIframeUrl = currentStream.url;
         } else if (currentStream) {
             if (currentStream.type === "hls" || currentStream.url.includes('.m3u8')) {
-                const apiOrigin = new URL(import.meta.env.VITE_ANIKO_SERVER_API || window.location.origin, window.location.origin).origin;
-                const proxyBase = import.meta.env.VITE_PROXY_URL || `${apiOrigin}/api/proxy`;
+                const endpointBase = streamData.endpointBase || import.meta.env.VITE_ANIKO_SERVER_API;
+                const apiOrigin = new URL(endpointBase || window.location.origin, window.location.origin).origin;
+                const proxyBase = streamData.endpointBase ? `${apiOrigin}/api/proxy` : (import.meta.env.VITE_PROXY_URL || `${apiOrigin}/api/proxy`);
                 const stream = new URL(currentStream.url, window.location.origin);
                 videoSrc = stream.origin === apiOrigin && stream.pathname.startsWith('/stream/')
                     ? stream.href
@@ -171,8 +172,8 @@ export default function VideoPlayerSection({
                 const subUrl = sub.file || sub.url;
                 return {
                     ...sub,
-                    file: `${import.meta.env.VITE_ANIKO_SERVER_API || window.location.origin}/api/subtitles?url=${encodeURIComponent(subUrl)}`,
-                    url: `${import.meta.env.VITE_ANIKO_SERVER_API || window.location.origin}/api/subtitles?url=${encodeURIComponent(subUrl)}`,
+                    file: `${streamData?.endpointBase || import.meta.env.VITE_ANIKO_SERVER_API || window.location.origin}/api/subtitles?url=${encodeURIComponent(subUrl)}`,
+                    url: `${streamData?.endpointBase || import.meta.env.VITE_ANIKO_SERVER_API || window.location.origin}/api/subtitles?url=${encodeURIComponent(subUrl)}`,
                     lang: /english|^en(g)?$/i.test(sub.label || sub.lang || sub.language || '') ? 'en' : sub.srclang || 'und'
                 };
             });
