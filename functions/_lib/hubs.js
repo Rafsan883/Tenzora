@@ -415,6 +415,21 @@ function listingGridHtml(listing) {
 
 /** Sibling-hub navigation: fixed hubs + formats + newest seasons +
  *  biggest genres, bounded, excluding the page itself. */
+// Visually-hidden wrapper for the internal-link mesh. The mesh is appended
+// to <body> (after the SPA root), so without styling it rendered as raw
+// text below the footer — and persisted across SPA route changes. Keep the
+// links in the DOM (crawlable, screen-reader accessible, NOT display:none)
+// but visually hidden; keyboard focus reveals it (focus-within).
+const SEO_MESH_STYLE = '<style>'
+  + '.seo-mesh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}'
+  + '.seo-mesh:focus-within{position:static!important;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;padding:12px 16px;background:#0b0b10;color:#fff;font-size:14px}'
+  + '.seo-mesh:focus-within a{color:#ffb199}'
+  + '</style>';
+
+function seoMeshWrap(inner) {
+  return `\n<div class="seo-mesh" data-seo-mesh>${SEO_MESH_STYLE}\n${inner}\n</div>\n`;
+}
+
 function siblingNavHtml(registry, currentPath) {
   const links = [];
   const push = (href, label) => { if (href !== currentPath) links.push({ href, label }); };
@@ -456,7 +471,7 @@ function hubBodyHtml({ path, heading, intro, listing, registry }) {
 export function buildHubNavBodyHtml(registry, currentPath) {
   const nav = siblingNavHtml(registry, currentPath);
   if (!nav) return '';
-  return `\n<div class="seo-mesh" data-seo-mesh>\n${nav}\n</div>\n`;
+  return seoMeshWrap(nav);
 }
 
 // ═══════════════════════════════════════════
@@ -657,7 +672,7 @@ export function buildSeriesMeshHtml(registry, entry, { episode = null } = {}) {
   const nav = hubLinksNavHtml(hubLinksForEntry(registry, entry));
   if (nav) parts.push(nav);
   if (!parts.length) return '';
-  return `\n<div class="seo-mesh" data-seo-mesh>\n${parts.join('\n')}\n</div>\n`;
+  return seoMeshWrap(parts.join('\n'));
 }
 
 /**
@@ -673,5 +688,5 @@ export function buildCharacterMeshHtml(registry, character, entry) {
   ];
   const nav = hubLinksNavHtml(hubLinksForEntry(registry, entry));
   if (nav) parts.push(nav);
-  return `\n<div class="seo-mesh" data-seo-mesh>\n${parts.join('\n')}\n</div>\n`;
+  return seoMeshWrap(parts.join('\n'));
 }
