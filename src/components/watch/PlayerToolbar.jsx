@@ -208,18 +208,17 @@ export default function PlayerToolbar({
 
       {/* Server Selector Section */}
       {!isFocusMode && !(wtRoom && !wtRoom.isHost) && (
-        <section className="w-full bg-[#121214] border-x border-b border-white/10 px-4 py-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="text-center md:text-left">
-            <h3 className="text-[16px] font-bold text-white tracking-wide font-mono">
-              You are watching <span className="text-discord-500">{t('player.episode')} {activeEpisode}</span>
-            </h3>
-            <p className="text-[11px] text-white/50 font-bold uppercase tracking-[0.15em] mt-1.5 max-w-[280px] font-mono">
-              SWITCH SERVERS IF THE CURRENT LINK IS UNSTABLE.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-            <div className="flex bg-[#09090b] rounded-md border border-white/10 p-1">
+        <section className="w-full bg-[#121214] border-x border-b border-white/10 px-4 py-3.5 flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+            <div className="text-center sm:text-left">
+              <h3 className="text-[16px] font-bold text-white tracking-wide font-mono leading-tight">
+                You are watching <span className="text-discord-500">{t('player.episode')} {activeEpisode}</span>
+              </h3>
+              <p className="text-[10px] text-white/50 font-bold uppercase tracking-[0.15em] mt-0.5 font-mono">
+                SWITCH SERVERS IF THE CURRENT LINK IS UNSTABLE.
+              </p>
+            </div>
+            <div className="flex self-center sm:self-auto bg-[#09090b] rounded-md border border-white/10 p-1">
               <button
                 onClick={() => setPlayerLang("sub")}
                 disabled={!hasSub}
@@ -240,53 +239,57 @@ export default function PlayerToolbar({
               </button>
             </div>
 
-            <div className="flex flex-col gap-2 w-full sm:w-auto">
-              {/* Classic servers (Server 1-6): 4 on top, 2 below */}
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 font-mono text-center sm:text-left">
-                {CLASSIC_SERVERS_LABEL}
-              </p>
-              <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
-                {NUMBERED_SERVERS.map((server) => (
-                  <button
-                    key={server.id}
-                    onClick={() => setActiveServer(server.id)}
-                    className={`px-1.5 sm:px-4 py-1.5 sm:py-2 min-h-[38px] sm:min-h-0 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
-                      ? "bg-discord-600 border-discord-600 text-white"
-                      : "border-white/10 text-white/60 hover:text-white hover:border-white/20 bg-[#09090b]"
-                      }`}
-                  >
-                    {server.label}
-                  </button>
-                ))}
-              </div>
-              {/* Nakama servers: Luffy Zoro Sanji Jinbe / Ace Sabo.
-                  All are allowed in Watch2Gather; the player adapter
-                  decides full sync (native HLS/MP4) vs manual (iframe). */}
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-discord-500/80 font-mono text-center sm:text-left mt-1">
-                {NAKAMA_SERVERS_LABEL}
-              </p>
-              <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
-                {NAMED_SERVERS.map((server) => (
-                  <button
-                    key={server.id}
-                    onClick={() => setActiveServer(server.id)}
-                    title={`${server.label} — Watch Together supported`}
-                    className={`px-1.5 sm:px-4 py-1.5 sm:py-2 min-h-[38px] sm:min-h-0 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
-                      ? "bg-discord-600 border-discord-600 text-white"
-                      : "border-discord-600/40 text-white/70 hover:text-white hover:border-discord-600/70 bg-[#09090b]"
-                      }`}
-                  >
-                    {server.label}
-                  </button>
-                ))}
-              </div>
-              {wtRoom && (
-                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/50 font-mono">
-                  Watch Together · {wtRoom.syncLabel || "Full sync on native player, manual on embed"}
-                </p>
-              )}
+          </div>
+
+          {/* Classic servers: all 6 in ONE row on desktop, 3+3 on mobile */}
+          <div className="flex flex-col md:flex-row md:items-center gap-1.5 md:gap-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 font-mono text-center md:text-left md:w-36 md:shrink-0 md:whitespace-nowrap">
+              {CLASSIC_SERVERS_LABEL}
+            </p>
+            <div className="grid grid-cols-3 md:grid-cols-6 gap-2 flex-1">
+              {NUMBERED_SERVERS.map((server) => (
+                <button
+                  key={server.id}
+                  onClick={() => setActiveServer(server.id)}
+                  className={`px-2 py-2 min-h-[38px] md:min-h-[40px] text-[10px] md:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
+                    ? "bg-discord-600 border-discord-600 text-white"
+                    : "border-white/10 text-white/60 hover:text-white hover:border-white/20 bg-[#09090b]"
+                    }`}
+                >
+                  {server.label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {/* Nakama servers: all 6 in ONE row on desktop, 3+3 on mobile.
+              All are allowed in Watch2Gather; the player adapter
+              decides full sync (native HLS/MP4) vs manual (iframe). */}
+          <div className="flex flex-col md:flex-row md:items-center gap-1.5 md:gap-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-discord-500/80 font-mono text-center md:text-left md:w-36 md:shrink-0 md:whitespace-nowrap">
+              {NAKAMA_SERVERS_LABEL}
+            </p>
+            <div className="grid grid-cols-3 md:grid-cols-6 gap-2 flex-1">
+              {NAMED_SERVERS.map((server) => (
+                <button
+                  key={server.id}
+                  onClick={() => setActiveServer(server.id)}
+                  title={`${server.label} — Watch Together supported`}
+                  className={`px-2 py-2 min-h-[38px] md:min-h-[40px] text-[10px] md:text-[11px] font-bold uppercase tracking-wider rounded-md border transition-all font-mono whitespace-nowrap ${activeServer === server.id
+                    ? "bg-discord-600 border-discord-600 text-white"
+                    : "border-discord-600/40 text-white/70 hover:text-white hover:border-discord-600/70 bg-[#09090b]"
+                    }`}
+                >
+                  {server.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {wtRoom && (
+            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/50 font-mono">
+              Watch Together · {wtRoom.syncLabel || "Full sync on native player, manual on embed"}
+            </p>
+          )}
         </section>
       )}
     </>
