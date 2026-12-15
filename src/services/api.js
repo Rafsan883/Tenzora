@@ -659,13 +659,100 @@ export const ANIME_QUERY = `
   }
 `;
 
+const TMDB_API_BASE = "https://api.themoviedb.org/3";
+const TMDB_DIRECT_COOLDOWN_MS = 2 * 60 * 1000;
+let tmdbDirectBlockedUntil = 0;
+
+function getTmdbApiKey() {
+  return import.meta.env.VITE_TMDB_API_KEY?.trim() || "";
+}
+
+function isLocalhostHost() {
+  return typeof window !== "undefined"
+    && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+}
+
+function sanitizeTmdbQuery(queryStr) {
+  if (!queryStr || typeof queryStr !== "string") return "";
+  return queryStr
+    .replace(/season \d+/i, "")
+    .replace(/part \d+/i, "")
+    .replace(/cour \d+/i, "")
+    .replace(/:/g, " ")
+    .replace(/\(.*?\)/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Fetch TMDB v3 JSON directly first, falling back to same-origin /api/tmdb/proxy
+ * when direct browser access is blocked (ISP/adblock) or build-time key is absent.
+ */
+async function tmdbFetchJson(tmdbPath, params = {}, explicitKey = "") {
+  const apiKey = (explicitKey || getTmdbApiKey()).trim();
+  const cleanPath = String(tmdbPath || "").replace(/^\/+/, "");
+  if (!cleanPath) return null;
+
+  if (apiKey && Date.now() >= tmdbDirectBlockedUntil) {
+    try {
+      const qs = new URLSearchParams({ api_key: apiKey, ...params }).toString();
+      const { data } = await axios.get(`${TMDB_API_BASE}/${cleanPath}?${qs}`, { timeout: 6000 });
+      if (data) return data;
+    } catch {
+      // Short-circuit repeated 6s timeouts when direct TMDB access is blocked.
+      tmdbDirectBlockedUntil = Date.now() + TMDB_DIRECT_COOLDOWN_MS;
+    }
+  }
+
+  if (isLocalhostHost() && !apiKey) return null;
+
+  try {
+    const proxyParams = new URLSearchParams({ path: cleanPath, ...params });
+    if (apiKey) proxyParams.set("api_key", apiKey);
+    const { data } = await axios.get(`/api/tmdb/proxy?${proxyParams.toString()}`, { timeout: 8000 });
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Collect and score TMDB search/multi candidates across all title variants.
+ */
+async function searchTmdbAnimeMatches(queries, matchContext, { require = null, apiKey = "", stripBaseTitles = true } = {}) {
+  const seen = new Map();
+  const tryQueries = async (list) => {
+    for (const rawQuery of list) {
+      const q = sanitizeTmdbQuery(rawQuery);
+      if (!q) continue;
+      const data = await tmdbFetchJson("search/multi", { query: q }, apiKey);
+      for (const r of data?.results || []) {
+        if ((r.media_type === "tv" || r.media_type === "movie") && !seen.has(`${r.media_type}:${r.id}`)) {
+          seen.set(`${r.media_type}:${r.id}`, r);
+        }
+      }
+      const best = pickTmdbAnimeMatch([...seen.values()], matchContext, { require });
+      if (best && scoreTmdbAnimeCandidate(best, matchContext) >= 240) return best;
+    }
+    return null;
+  };
+
+  let match = await tryQueries(queries);
+  if (!match && stripBaseTitles) {
+    const baseTitles = [...new Set(queries.flatMap((t) => [t.split(":")[0], t.split(" - ")[0]]))].filter((t) => t.trim());
+    match = await tryQueries(baseTitles);
+  }
+  return match || pickTmdbAnimeMatch([...seen.values()], matchContext, { require });
+}
+
 export async function fetchAnimeLogo(anilistId, title, lang = "en", meta = {}) {
   try {
     const cached = localStorage.getItem(`logo_v3_${anilistId}_${lang}`);
     if (cached) return cached;
 
     // Fallback public TMDB key if env is missing
-    const tmdbKey = import.meta.env.VITE_TMDB_API_KEY || "8597e491ed6e80f0de12e349eb60ea6e";
+    const tmdbKey = getTmdbApiKey() || "8597e491ed6e80f0de12e349eb60ea6e";
     const titles = [...new Set([
       ...(typeof title === "string" ? [title] : [title?.english, title?.romaji, title?.native]),
       meta.english, meta.romaji, meta.native,
@@ -675,25 +762,16 @@ export async function fetchAnimeLogo(anilistId, title, lang = "en", meta = {}) {
     // Search TMDB and score every candidate: the first result is often
     // the live-action remake (e.g. One Piece 2023), never take it blindly.
     const context = { titles, year: meta.year, format: meta.format, countryOfOrigin: meta.countryOfOrigin };
-    const seen = new Map();
-    for (const query of titles) {
-      const searchRes = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${tmdbKey}&query=${encodeURIComponent(query)}`);
-      const searchData = await searchRes.json();
-      for (const r of searchData.results || []) {
-        if ((r.media_type === "tv" || r.media_type === "movie") && !seen.has(`${r.media_type}:${r.id}`)) {
-          seen.set(`${r.media_type}:${r.id}`, r);
-        }
-      }
-      const best = pickTmdbAnimeMatch([...seen.values()], context);
-      if (best && scoreTmdbAnimeCandidate(best, context) >= 240) break;
-    }
-    const match = pickTmdbAnimeMatch([...seen.values()], context);
+    const match = await searchTmdbAnimeMatches(titles, context, { apiKey: tmdbKey });
     if (!match) return null;
 
-    const imgRes = await fetch(`https://api.themoviedb.org/3/${match.media_type}/${match.id}/images?api_key=${tmdbKey}&include_image_language=en,ja,null`);
-    const imgData = await imgRes.json();
+    const imgData = await tmdbFetchJson(
+      `${match.media_type}/${match.id}/images`,
+      { include_image_language: "en,ja,null" },
+      tmdbKey,
+    );
 
-    if (imgData.logos && imgData.logos.length > 0) {
+    if (imgData?.logos?.length > 0) {
       // Prioritize requested language, fallback to the other, then to first available
       const primaryLang = lang === "ja" || lang === "jp" ? "ja" : "en";
       const secondaryLang = primaryLang === "en" ? "ja" : "en";
@@ -1612,9 +1690,29 @@ export async function getStaffDetails(id) {
 
 export async function getTmdbEpisodes(anilistId) {
   if (!anilistId) return null;
+  const cacheKey = `tmdb_episodes_v2_${anilistId}`;
+  const cached = cache.get(cacheKey);
+  if (cached) return cached;
+
   try {
-    const { data } = await smartRequest("get", `/api/tmdb/episodes/${anilistId}`);
-    return data?.episodes || null;
+    const { data } = await smartRequest("get", `/api/tmdb/episodes/${anilistId}`, { timeout: 6000 });
+    if (data && typeof data.episodes === "object" && data.episodes !== null) {
+      if (Object.keys(data.episodes).length > 0) {
+        cache.set(cacheKey, data.episodes, CACHE_TTL.DETAILS);
+      }
+      return data.episodes;
+    }
+  } catch {
+    // Fall back to direct AniZip lookup if backend / Pages Function proxy is unavailable.
+  }
+
+  try {
+    const { data } = await axios.get(`https://api.ani.zip/mappings?anilist_id=${encodeURIComponent(anilistId)}`, { timeout: 8000 });
+    const episodes = data?.episodes || null;
+    if (episodes && Object.keys(episodes).length > 0) {
+      cache.set(cacheKey, episodes, CACHE_TTL.DETAILS);
+    }
+    return episodes;
   } catch (error) {
     console.error("Error fetching TMDB episodes:", error);
     return null;
@@ -1633,8 +1731,8 @@ export async function getKitsuEpisodes(anilistId) {
 }
 
 export async function getTmdbAssets(titleObj) {
-  const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY?.trim();
-  if (!TMDB_API_KEY || !titleObj) return null;
+  const TMDB_API_KEY = getTmdbApiKey();
+  if (!titleObj || (!TMDB_API_KEY && isLocalhostHost())) return null;
 
   // Keep both AniList title variants so a missing English localization does
   // not prevent TMDB from finding the anime by its Romaji title.
@@ -1658,65 +1756,13 @@ export async function getTmdbAssets(titleObj) {
   const cacheKey = `tmdb_assets_v6_${primaryTitle.replace(/\s+/g, '_')}_${matchContext.year || ''}_${matchContext.format || ''}`;
   const cachedData = cache.get(cacheKey);
   if (cachedData && !cachedData.failed) return cachedData;
-  
-  // Helper function to sanitize and search. Collects candidates from
-  // every title variant and scores them (Animation genre, year,
-  // origin, exact title) so a live-action remake ranked first by TMDB
-  // never wins over the anime. Returns null when nothing qualifies;
-  // the hero then falls back to AniList banner/cover art.
-  const seenCandidates = new Map();
-  const searchTmdb = async (queryStr) => {
-    if (!queryStr) return null;
-    const cleanQuery = queryStr
-      .replace(/season \d+/i, '')
-      .replace(/part \d+/i, '')
-      .replace(/cour \d+/i, '')
-      .replace(/:/g, ' ')
-      .replace(/\(.*?\)/g, '')
-      .replace(/[^\w\s-]/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-      
-    if (!cleanQuery) return null;
-    
-    const searchUrl = `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(cleanQuery)}`;
-    try {
-      const { data } = await axios.get(searchUrl, { timeout: 8000 });
-      for (const r of data.results || []) {
-        if ((r.media_type === 'tv' || r.media_type === 'movie') && !seenCandidates.has(`${r.media_type}:${r.id}`)) {
-          seenCandidates.set(`${r.media_type}:${r.id}`, r);
-        }
-      }
-      const best = pickTmdbAnimeMatch([...seenCandidates.values()], matchContext, { require: 'backdrop' });
-      if (best && scoreTmdbAnimeCandidate(best, matchContext) >= 240) return best;
-    } catch {
-      // ignore
-    }
-    return null;
-  };
-  
-  try {
-    let match = null;
-    for (const title of titleCandidates) {
-      match = await searchTmdb(title);
-      if (match) break;
-    }
 
-    // Retry the base title if a subtitle/season label caused the first search
-    // to miss the TV or movie entry.
-    if (!match) {
-      const baseTitleCandidates = [...new Set(titleCandidates.flatMap(title => (
-        [title.split(':')[0], title.split(' - ')[0]]
-      )))].filter(title => title.trim());
-      for (const title of baseTitleCandidates) {
-        match = await searchTmdb(title);
-        if (match) break;
-      }
-    }
-    
-    if (!match) {
-      match = pickTmdbAnimeMatch([...seenCandidates.values()], matchContext, { require: 'backdrop' });
-    }
+  try {
+    const match = await searchTmdbAnimeMatches(titleCandidates, matchContext, {
+      require: "backdrop",
+      apiKey: TMDB_API_KEY,
+      stripBaseTitles: true,
+    });
 
     if (match) {
       if (!match.backdrop_path) {
@@ -1726,26 +1772,24 @@ export async function getTmdbAssets(titleObj) {
       let logo = null;
       let trailer = null;
 
-      const imagesUrl = `https://api.themoviedb.org/3/${match.media_type}/${match.id}/images?api_key=${TMDB_API_KEY}`;
-      const videosUrl = `https://api.themoviedb.org/3/${match.media_type}/${match.id}/videos?api_key=${TMDB_API_KEY}`;
-      const [imagesResponse, videosResponse] = await Promise.all([
-        axios.get(imagesUrl, { timeout: 8000 }).catch(() => null),
-        axios.get(videosUrl, { timeout: 8000 }).catch(() => null)
+      const [imagesData, videosData] = await Promise.all([
+        tmdbFetchJson(`${match.media_type}/${match.id}/images`, {}, TMDB_API_KEY),
+        tmdbFetchJson(`${match.media_type}/${match.id}/videos`, {}, TMDB_API_KEY),
       ]);
 
       // Best-voted backdrop from the matched anime entry; the search
       // primary image is not always a usable hero (see tmdbMatch.js).
-      const backdropPath = pickTmdbBackdrop(imagesResponse?.data?.backdrops, match.backdrop_path);
+      const backdropPath = pickTmdbBackdrop(imagesData?.backdrops, match.backdrop_path);
       const backdrop = `https://image.tmdb.org/t/p/original${backdropPath}`;
 
-      const logos = imagesResponse?.data?.logos || [];
+      const logos = imagesData?.logos || [];
       if (logos.length > 0) {
         const enLogo = logos.find(l => l.iso_639_1 === 'en');
         const bestLogo = enLogo || logos[0];
         logo = `https://image.tmdb.org/t/p/original${bestLogo.file_path}`;
       }
 
-      const videos = videosResponse?.data?.results || [];
+      const videos = videosData?.results || [];
       const youtubeTrailers = videos.filter(video => (
         video.site === 'YouTube' && video.type === 'Trailer' && video.official && video.key
       ));
@@ -1755,7 +1799,7 @@ export async function getTmdbAssets(titleObj) {
       cache.set(cacheKey, result, 1000 * 60 * 60 * 24 * 7); // Cache for 7 days
       return result;
     }
-    
+
     cache.set(cacheKey, { failed: true }, 1000 * 60 * 5);
     return null;
   } catch (error) {
@@ -1769,8 +1813,8 @@ export async function getTmdbAssets(titleObj) {
 // poster never replaces the anime cover; no qualifying match returns
 // null and the card keeps its AniList cover.
 export async function getTmdbPoster(titleObj, meta = {}) {
-  const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY;
-  if (!TMDB_API_KEY || !titleObj) return null;
+  const TMDB_API_KEY = getTmdbApiKey();
+  if (!titleObj || (!TMDB_API_KEY && isLocalhostHost())) return null;
 
   const titles = typeof titleObj === "string" ? { english: titleObj } : titleObj;
   const candidates = [...new Set([titles?.english, titles?.romaji, titles?.native].filter(t => typeof t === "string" && t.trim()))];
@@ -1787,23 +1831,12 @@ export async function getTmdbPoster(titleObj, meta = {}) {
   if (cached && !cached.failed) return cached.url;
   if (cached?.failed) return null;
 
-  const clean = (s) => s.replace(/season \d+/i,'').replace(/part \d+/i,'').replace(/cour \d+/i,'').replace(/:/g,' ').replace(/\(.*?\)/g,'').replace(/[^\w\s-]/gi,' ').replace(/\s+/g,' ').trim();
-
   try {
-    const seen = new Map();
-    let match = null;
-    for (const title of candidates) {
-      const q = clean(title);
-      if (!q) continue;
-      const { data } = await axios.get(`https://api.themoviedb.org/3/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(q)}`, { timeout: 8000 });
-      for (const r of data.results || []) {
-        if ((r.media_type === 'tv' || r.media_type === 'movie') && !seen.has(`${r.media_type}:${r.id}`)) {
-          seen.set(`${r.media_type}:${r.id}`, r);
-        }
-      }
-      match = pickTmdbAnimeMatch([...seen.values()], matchContext, { require: 'poster' });
-      if (match && scoreTmdbAnimeCandidate(match, matchContext) >= 240) break;
-    }
+    const match = await searchTmdbAnimeMatches(candidates, matchContext, {
+      require: "poster",
+      apiKey: TMDB_API_KEY,
+      stripBaseTitles: true,
+    });
     if (match) {
       const url = `https://image.tmdb.org/t/p/w780${match.poster_path}`;
       cache.set(cacheKey, { url }, 1000 * 60 * 60 * 24 * 7);

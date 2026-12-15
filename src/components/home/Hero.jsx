@@ -84,6 +84,7 @@ export default function Hero({ data = [], isLoading }) {
   const [videoState, setVideoState] = useState({});
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [logos, setLogos] = useState({});
+  const [failedLogos, setFailedLogos] = useState({});
   const requestedLogos = useRef(new Set());
   const [tmdbAssets, setTmdbAssets] = useState({});
   const requestedTmdbAssets = useRef(new Set());
@@ -370,7 +371,7 @@ export default function Hero({ data = [], isLoading }) {
               <div className={`pointer-events-auto flex w-full max-w-[540px] flex-col items-start text-left transition-all duration-700 delay-100 ${isActive ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"}`}>
 
                 {/* Anime Title or Logo */}
-                {logos[logoKey] ? (
+                {logos[logoKey] && !failedLogos[logoKey] ? (
                   <img
                     src={tmdbImageAtSize(logos[logoKey], 'original')}
                     srcSet={heroLogoSrcSet(logos[logoKey])}
@@ -378,9 +379,11 @@ export default function Hero({ data = [], isLoading }) {
                     alt={title}
                     width={280}
                     height={80}
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    onError={() => {
+                      setFailedLogos(prev => (prev[logoKey] ? prev : { ...prev, [logoKey]: true }));
+                    }}
                     className="mb-4 h-20 max-h-20 w-auto max-w-[280px] object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.9)]"
-                    loading="lazy"
+                    loading={isFirst ? "eager" : "lazy"}
                     decoding="async"
                   />
                 ) : (

@@ -12,10 +12,12 @@ const FRONTEND_OVERLAPS = ['/settings', '/watchlist', '/notifications', '/commun
 // Pages Functions served locally (not backend routes): never proxy.
 // /api/for-you is the KV-backed For You row (2026-12-10); proxying it
 // 503'd because it was classified as a metadata API route.
+// /api/tmdb/* routes resolve AniZip episodes and TMDB read calls at the edge.
 const LOCAL_FUNCTION_PATHS = ['/api/for-you'];
+const LOCAL_FUNCTION_PREFIXES = ['/api/tmdb/'];
 
 function shouldProxy(request, pathname) {
-  if (LOCAL_FUNCTION_PATHS.includes(pathname)) return false;
+  if (LOCAL_FUNCTION_PATHS.includes(pathname) || LOCAL_FUNCTION_PREFIXES.some(p => pathname.startsWith(p))) return false;
   const isOverlap = FRONTEND_OVERLAPS.some(p => pathname === p || pathname.startsWith(p + '/'));
   if (isOverlap) {
     // Only proxy overlap routes if it's an API request from the frontend app (marked by x-api header)
