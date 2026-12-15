@@ -28,6 +28,14 @@ export default function Navbar() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   
   const unreadCount = globalNotifications.filter(n => !n.isRead).length;
 
@@ -115,7 +123,7 @@ export default function Navbar() {
   return (
     <>
       <div className="fixed top-4 left-1/2 -translate-x-1/2 w-[98%] max-w-[1600px] z-[110] font-senpai">
-        <nav className="flex items-center justify-between bg-bg/95 backdrop-blur-xl border border-white/5 rounded-full px-2 py-2 sm:px-3 sm:py-2.5 shadow-2xl">
+        <nav className={`flex items-center justify-between border border-white/10 rounded-full px-2 py-2 sm:px-3 sm:py-2.5 shadow-2xl transition-colors duration-300 ${isScrolled ? "bg-black/60 backdrop-blur-xl" : "bg-black/45 backdrop-blur-md"}`}>
           
           {/* LOGO */}
           <div className="flex-shrink-0 mr-1 sm:mr-4 pl-1 sm:pl-2">
@@ -131,7 +139,7 @@ export default function Navbar() {
               <MessageSquare className="w-3.5 h-3.5" />
               <span className="text-[10px] font-semibold">AI</span>
             </button>
-            <button onClick={toggleLanguage} className="flex items-center bg-surface rounded-full p-0.5 border border-border cursor-pointer shrink-0">
+            <button onClick={toggleLanguage} className="flex items-center bg-black/35 backdrop-blur-md rounded-full p-0.5 border border-white/10 cursor-pointer shrink-0">
               <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full transition-colors ${language === 'EN' ? 'bg-white/10 text-white' : 'text-textMuted'}`}>EN</span>
               <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full transition-colors ${language === 'JP' ? 'bg-white/10 text-white' : 'text-textMuted'}`}>JP</span>
             </button>
@@ -172,7 +180,7 @@ export default function Navbar() {
                  </button>
                </form>
              ) : (
-               <button onClick={() => setIsSearchOpen(true)} className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-surface hover:bg-surfaceHover border border-white/5 flex items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer shrink-0">
+               <button onClick={() => setIsSearchOpen(true)} className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-black/35 backdrop-blur-md hover:bg-black/50 border border-white/10 flex items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer shrink-0">
                   <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                </button>
              )}
@@ -222,12 +230,12 @@ export default function Navbar() {
              )}
 
              {/* Shuffle Icon */}
-             <button onClick={handleRandom} className="hidden md:flex w-10 h-10 rounded-full bg-surface hover:bg-surfaceHover border border-white/5 items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer">
+             <button onClick={handleRandom} className="hidden md:flex w-10 h-10 rounded-full bg-black/35 backdrop-blur-md hover:bg-black/50 border border-white/10 items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer">
                 <Shuffle size={16} />
              </button>
 
              {/* EN | JP Toggle */}
-             <button onClick={toggleLanguage} className="hidden sm:flex items-center bg-surface rounded-full p-1 border border-border cursor-pointer">
+             <button onClick={toggleLanguage} className="hidden sm:flex items-center bg-black/35 backdrop-blur-md rounded-full p-1 border border-white/10 cursor-pointer">
                 <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors ${language === 'EN' ? 'bg-white/10 text-white' : 'text-textMuted'}`}>EN</span>
                 <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors ${language === 'JP' ? 'bg-white/10 text-white' : 'text-textMuted'}`}>JP</span>
              </button>
@@ -236,7 +244,7 @@ export default function Navbar() {
              <div className="relative shrink-0">
                 <button
                   onClick={() => { if(!isNotifOpen) fetchNotifications(); setIsNotifOpen(!isNotifOpen); }}
-                  className={`w-7 h-7 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${isNotifOpen ? 'bg-surfaceHover border-white/10 text-white' : 'bg-surface border-white/5 text-textMuted hover:text-white hover:bg-surfaceHover'}`}
+                  className={`w-7 h-7 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${isNotifOpen ? 'bg-surfaceHover border-white/10 text-white' : 'bg-black/35 backdrop-blur-md border-white/10 text-textMuted hover:text-white hover:bg-black/50'}`}
                 >
                   <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   {unreadCount > 0 && (
@@ -254,7 +262,7 @@ export default function Navbar() {
              )}
 
              {/* Hamburger */}
-             <button onClick={() => { setSidebarTab("menu"); setShowSidebar(true); }} className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-surface hover:bg-surfaceHover border border-white/5 flex items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer shrink-0">
+             <button onClick={() => { setSidebarTab("menu"); setShowSidebar(true); }} className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-black/35 backdrop-blur-md hover:bg-black/50 border border-white/10 flex items-center justify-center text-textMuted hover:text-white transition-colors cursor-pointer shrink-0">
                 <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
              </button>
           </div>
