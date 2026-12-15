@@ -476,6 +476,7 @@ export const BROWSE_QUERY = `
         id
         title { romaji english native }
         coverImage { extraLarge large medium }
+        bannerImage
         format
         episodes
         seasonYear
@@ -503,7 +504,7 @@ export async function getBrowseAnime(variables, signal) {
   }
   
   const varKey = JSON.stringify(requestVariables);
-  const cachedData = cache.get(`browse_${varKey}`);
+  const cachedData = cache.get(`browse_v2_${varKey}`);
   if (cachedData) return cachedData;
 
   // Browse, search, and homepage View All links all use this provider-backed
@@ -517,7 +518,7 @@ export async function getBrowseAnime(variables, signal) {
         ...normalized,
         media: cleanMediaList(normalized.media, Boolean(requestVariables.isAdult || requestVariables.search)),
       };
-      cache.set(`browse_${varKey}`, result, CACHE_TTL.BROWSE);
+      cache.set(`browse_v2_${varKey}`, result, CACHE_TTL.BROWSE);
       return result;
     }
   } catch (err) {
@@ -553,7 +554,7 @@ export async function getBrowseAnime(variables, signal) {
     if (page?.media?.length > 0) {
       console.info("[Browse] ✓ Local proxy succeeded (AniList)");
       const result = { media: cleanMediaList(page.media, allowAdult), pageInfo: page.pageInfo };
-      cache.set(`browse_${varKey}`, result, CACHE_TTL.BROWSE);
+      cache.set(`browse_v2_${varKey}`, result, CACHE_TTL.BROWSE);
       return result;
     }
   } catch (err) {
@@ -591,7 +592,7 @@ export async function getBrowseAnime(variables, signal) {
     if (page?.media?.length > 0) {
       console.info("[Browse] ✓ Direct AniList succeeded");
       const result = await applySmartSearch(page.media, page.pageInfo);
-      cache.set(`browse_${varKey}`, result, CACHE_TTL.BROWSE);
+      cache.set(`browse_v2_${varKey}`, result, CACHE_TTL.BROWSE);
       return result;
     }
   } catch (err) {
@@ -603,7 +604,7 @@ export async function getBrowseAnime(variables, signal) {
     const proxyRes = await fetchFromAniList(BROWSE_QUERY, requestVariables, signal);
     if (proxyRes?.media?.length > 0) {
       const result = await applySmartSearch(proxyRes.media, proxyRes.pageInfo);
-      cache.set(`browse_${varKey}`, result, CACHE_TTL.BROWSE);
+      cache.set(`browse_v2_${varKey}`, result, CACHE_TTL.BROWSE);
       return result;
     }
   } catch (err) {
@@ -617,7 +618,7 @@ export async function getBrowseAnime(variables, signal) {
       const directRes = await getBrowseAnimeJikanDirect(requestVariables);
       if (directRes?.media?.length > 0) {
         const finalRes = { ...directRes, media: cleanMediaList(directRes.media, allowAdult), isJikanFallback: true };
-        cache.set(`browse_${varKey}`, finalRes, CACHE_TTL.BROWSE);
+        cache.set(`browse_v2_${varKey}`, finalRes, CACHE_TTL.BROWSE);
         return finalRes;
       }
     } catch (err) {
@@ -819,6 +820,7 @@ const TOP_MOVIES_QUERY = `
         id
         title { romaji english native }
         coverImage { extraLarge large medium }
+        bannerImage
         format
         seasonYear
         episodes
@@ -829,7 +831,7 @@ const TOP_MOVIES_QUERY = `
 `;
 
 export async function getTopMovies(page = 1) {
-  const cacheKey = `top_movies_p${page}`;
+  const cacheKey = `top_movies_v2_p${page}`;
   const cachedData = cache.get(cacheKey);
   if (cachedData) return cachedData;
 
@@ -940,6 +942,7 @@ const SEASONAL_QUERY = `
         id
         title { romaji english native }
         coverImage { extraLarge large medium }
+        bannerImage
         format
         episodes
         nextAiringEpisode {

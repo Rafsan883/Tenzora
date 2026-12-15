@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMostViewedAnime } from "../../services/api";
 import { getWatchUrl } from "../../utils/url";
 import AnimeCard from "../common/AnimeCard";
+import ListRowBanner from "./ListRowBanner";
 
 /* ── Skeleton Loaders ── */
 function SkeletonListItem() {
@@ -52,10 +53,11 @@ function ListItem({ anime }) {
   const navigate = useNavigate();
   return (
     <div
-      className="group -mx-2 flex cursor-pointer items-center gap-4 border-b border-white/[0.08] px-2 py-2.5 transition-all duration-300 last:border-0 hover:border-discord-500/30 hover:bg-discord-500/[0.04]"
+      className="group relative -mx-2 flex cursor-pointer items-center gap-4 overflow-hidden border-b border-white/[0.08] px-2 py-2.5 transition-all duration-300 last:border-0 hover:border-discord-500/30 hover:bg-discord-500/[0.04]"
       onClick={() => navigate(getWatchUrl(anime.id, anime.title))}
     >
-      <div className="relative shrink-0 overflow-hidden border border-white/[0.08] shadow-md transition-all duration-300 group-hover:border-discord-400/50">
+      <ListRowBanner anime={anime} />
+      <div className="relative z-10 shrink-0 overflow-hidden border border-white/[0.08] shadow-md transition-all duration-300 group-hover:border-discord-400/50">
         <img
           src={anime.coverImage?.extraLarge || anime.coverImage?.large}
           alt={getTitle(anime.title)}
@@ -66,7 +68,7 @@ function ListItem({ anime }) {
         />
         <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors duration-300" />
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="relative z-10 min-w-0 flex-1">
           <p className="truncate text-[13.5px] font-bold leading-snug text-[#e5e5e5] transition-colors group-hover:text-discord-300">
           {getTitle(anime.title)}
         </p>
@@ -102,13 +104,14 @@ function RankedItem({ anime, rank }) {
 
   return (
     <div
-      className="group -mx-2 flex cursor-pointer items-center gap-4 border-b border-white/[0.08] px-2 py-2.5 transition-all duration-300 last:border-0 hover:border-discord-500/30 hover:bg-discord-500/[0.04]"
+      className="group relative -mx-2 flex cursor-pointer items-center gap-4 overflow-hidden border-b border-white/[0.08] px-2 py-2.5 transition-all duration-300 last:border-0 hover:border-discord-500/30 hover:bg-discord-500/[0.04]"
       onClick={() => navigate(getWatchUrl(anime.id, anime.title))}
     >
-      <span className="w-8 select-none text-center text-[32px] font-black italic text-white/10 drop-shadow-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:text-discord-500">
+      <ListRowBanner anime={anime} />
+      <span className="relative z-10 w-8 select-none text-center text-[32px] font-black italic text-white/10 drop-shadow-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:text-discord-500">
         {rank}
       </span>
-      <div className="relative shrink-0 overflow-hidden border border-white/[0.08] shadow-md transition-all duration-300 group-hover:border-discord-400/50">
+      <div className="relative z-10 shrink-0 overflow-hidden border border-white/[0.08] shadow-md transition-all duration-300 group-hover:border-discord-400/50">
         <img
           src={anime.coverImage?.extraLarge || anime.coverImage?.large}
           alt={getTitle(anime.title)}
@@ -118,7 +121,7 @@ function RankedItem({ anime, rank }) {
           style={{ imageRendering: 'auto' }}
         />
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="relative z-10 min-w-0 flex-1">
           <p className="truncate text-[13.5px] font-bold uppercase leading-tight text-[#e5e5e5] transition-colors group-hover:text-discord-300">
           {getTitle(anime.title)}
         </p>

@@ -4,6 +4,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { optimizeImage } from "../../utils/image";
 import { getWatchUrl } from "../../utils/url";
 import { Calendar, MessageSquare, Star } from "lucide-react";
+import ListRowBanner from "./ListRowBanner";
 
 export default function SidebarListCard({ anime }) {
   const [isVisible, setIsVisible] = useState(false);
@@ -38,10 +39,11 @@ export default function SidebarListCard({ anime }) {
     <Link
       to={getWatchUrl(anime.id, anime.title)}
       ref={cardRef}
-      className={`group flex min-w-0 items-center gap-4 overflow-hidden border border-white/[0.08] bg-white/[0.018] p-2.5 transition-all duration-300 hover:border-discord-400/50 hover:bg-discord-500/[0.06] ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+      className={`group relative flex min-w-0 items-center gap-4 overflow-hidden border border-white/[0.08] bg-white/[0.018] p-2.5 transition-all duration-300 hover:border-discord-400/50 hover:bg-discord-500/[0.06] ${isVisible ? 'opacity-100' : 'opacity-0'}`}
     >
+      <ListRowBanner anime={isVisible ? anime : null} />
       {/* Poster */}
-      <div className="relative h-[84px] w-[60px] shrink-0 overflow-hidden border border-white/[0.08] bg-[#090a0e]">
+      <div className="relative z-10 h-[84px] w-[60px] shrink-0 overflow-hidden border border-white/[0.08] bg-[#090a0e]">
         {isVisible && !imgError ? (
           <img
             src={optimizeImage(anime.coverImage?.large, 200)}
@@ -59,7 +61,7 @@ export default function SidebarListCard({ anime }) {
       </div>
 
       {/* Info */}
-      <div className="flex-1 min-w-0">
+      <div className="relative z-10 flex-1 min-w-0">
         <div className="flex items-start gap-1.5 min-w-0">
            <div className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-discord-500" />
            <h4 className="truncate text-[13px] font-bold leading-snug text-white transition-colors group-hover:text-discord-300">

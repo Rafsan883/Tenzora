@@ -7,6 +7,7 @@ import { optimizeImage } from "../../utils/image";
 import { useLanguage } from "../../context/LanguageContext";
 import { getWatchUrl } from "../../utils/url";
 import { useState } from "react";
+import ListRowBanner from "./ListRowBanner";
 
 function TopMoviesCard({ anime }) {
   const [imgError, setImgError] = useState(false);
@@ -15,10 +16,11 @@ function TopMoviesCard({ anime }) {
   return (
     <Link
       to={getWatchUrl(anime?.id, anime?.title)}
-      className="group flex min-w-0 items-center gap-4 overflow-hidden border border-white/[0.08] bg-white/[0.018] p-2.5 transition-all duration-300 hover:border-discord-400/50 hover:bg-discord-500/[0.06]"
+      className="group relative flex min-w-0 items-center gap-4 overflow-hidden border border-white/[0.08] bg-white/[0.018] p-2.5 transition-all duration-300 hover:border-discord-400/50 hover:bg-discord-500/[0.06]"
     >
+      <ListRowBanner anime={anime} />
       {/* Poster */}
-      <div className="relative h-[84px] w-[60px] shrink-0 overflow-hidden border border-white/[0.08] bg-[#090a0e]">
+      <div className="relative z-10 h-[84px] w-[60px] shrink-0 overflow-hidden border border-white/[0.08] bg-[#090a0e]">
         {!imgError ? (
           <img
             src={optimizeImage(anime?.coverImage?.large, 200)}
@@ -33,7 +35,7 @@ function TopMoviesCard({ anime }) {
       </div>
 
       {/* Info */}
-      <div className="flex-1 min-w-0">
+      <div className="relative z-10 flex-1 min-w-0">
         <h4 className="truncate text-[13px] font-bold leading-snug text-white transition-colors group-hover:text-discord-300">
           {getTitle(anime?.title)}
         </h4>
