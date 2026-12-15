@@ -24,6 +24,10 @@ export const protect = async (req, res, next) => {
       if (!req.user || req.user.isBot || (decoded.ver || 0) !== (req.user.tokenVersion || 0)) {
         return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
       }
+      // Grandfather rule: undefined emailVerifiedAt = pre-feature account = verified.
+      if (req.user.emailVerifiedAt === null) {
+        return res.status(403).json({ success: false, code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email address first. Check your inbox for the verification link.' });
+      }
       if (req.user.banUntil && req.user.banUntil > new Date() && !['GET', 'HEAD'].includes(req.method)) {
         return res.status(403).json({ success: false, message: 'Your account is temporarily restricted.' });
       }
@@ -45,6 +49,10 @@ export const protect = async (req, res, next) => {
 
       if (!req.user || req.user.isBot || (decoded.ver || 0) !== (req.user.tokenVersion || 0)) {
         return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
+      }
+      // Grandfather rule: undefined emailVerifiedAt = pre-feature account = verified.
+      if (req.user.emailVerifiedAt === null) {
+        return res.status(403).json({ success: false, code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email address first. Check your inbox for the verification link.' });
       }
       if (req.user.banUntil && req.user.banUntil > new Date() && !['GET', 'HEAD'].includes(req.method)) {
         return res.status(403).json({ success: false, message: 'Your account is temporarily restricted.' });

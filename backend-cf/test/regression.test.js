@@ -40,7 +40,11 @@ async function account() {
   const body = { username: name, email: `${name}@gmail.com`, password: 'Initial123!' };
   const result = await request('/auth/register', { method: 'POST', body });
   assert.equal(result.status, 201, JSON.stringify(result.data));
-  return { ...result.data, email: body.email, password: body.password };
+  // Signup now requires email verification before a session is issued.
+  const verifyToken = result.data.verificationUrl.split('/').pop();
+  const verified = await request('/auth/email/verify', { method: 'POST', body: { token: verifyToken } });
+  assert.equal(verified.status, 200, JSON.stringify(verified.data));
+  return { ...verified.data, email: body.email, password: body.password };
 }
 
 test('registration hashes once and /auth/me has stable identity without secrets', async () => {

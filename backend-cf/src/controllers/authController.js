@@ -49,7 +49,7 @@ const setSessionCookie = (res, token) => {
 };
 
 const getFrontendUrl = () => {
-  const fallbackUrl = process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://tenzora.top';
+  const fallbackUrl = process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://tenzora.pages.dev';
   const configuredUrl = (process.env.OAUTH_FRONTEND_URL || process.env.PUBLIC_FRONTEND_URL || process.env.FRONTEND_URL)?.trim();
 
   if (!configuredUrl) return fallbackUrl;
@@ -88,39 +88,124 @@ const getFrontendUrl = () => {
   return parsedUrl.toString().replace(/\/+$/, '');
 };
 
+// ---- Email verification helpers (new password signups) ----
+// Grandfather rule: emailVerifiedAt === undefined means the account predates
+// this feature and is treated as verified. Only === null means unverified.
+const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // link valid 24 hours
+const VERIFY_RESEND_COOLDOWN_MS = 60 * 1000; // 1 email per minute per account
+const VERIFY_MAX_SENDS_PER_DAY = 5;
+const UNVERIFIED_ACCOUNT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // stale unverified signup frees email/username
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const issueVerificationToken = (user) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  user.emailVerifyTokenHash = hashToken(token);
+  user.emailVerifyExpire = new Date(Date.now() + VERIFY_TOKEN_TTL_MS);
+  user.emailVerifySentAt = new Date();
+  const windowStart = user.emailVerifyWindowStart ? new Date(user.emailVerifyWindowStart).getTime() : 0;
+  if (Date.now() - windowStart > 24 * 60 * 60 * 1000) {
+    user.emailVerifyWindowStart = new Date();
+    user.emailVerifySendCount = 1;
+  } else {
+    user.emailVerifySendCount = (user.emailVerifySendCount || 0) + 1;
+  }
+  return token;
+};
+
+const sendVerificationEmail = async (user, token) => {
+  const link = `${getFrontendUrl()}/verify-account/${token}`;
+  if (process.env.LOCAL_PREVIEW === 'true' && process.env.NODE_ENV === 'development') return link;
+  await sendEmail({
+    email: user.email,
+    subject: 'TenZora - Verify your email',
+    message: `Welcome to TenZora! Confirm your email address within 24 hours to activate your account:\n\n${link}\n\nIf you did not create this account, ignore this email.`,
+    html: `<div style="font-family:sans-serif;max-width:520px;margin:auto;background:#0d0d0d;color:#fff;border-radius:16px;padding:32px"><h1 style="font-size:22px">Verify your email</h1><p style="color:#aaa">Welcome to TenZora! Confirm your email within 24 hours to activate your account.</p><p style="text-align:center;margin:28px 0"><a href="${link}" style="background:#E50914;color:#fff;padding:13px 30px;border-radius:10px;text-decoration:none;font-weight:700">Verify Email</a></p><p style="color:#666;font-size:12px">If you did not create this account, ignore this email. Never share this link.</p></div>`,
+  });
+  return null;
+};
+
+const publicUser = (user) => ({
+  id: user._id,
+  username: user.username,
+  profileId: user.profileId,
+  email: user.email,
+  role: user.role,
+  avatar: user.avatar,
+  userFrame: user.userFrame || null,
+  userTitle: user.userTitle || null,
+  frame: user.userFrame || null,
+  title: user.userTitle || null,
+  displayName: user.displayName,
+  emailVerified: user.emailVerifiedAt !== null,
+});
+
+// ---- Signup validation (new signups + password changes only; existing
+// passwords keep working at login, nobody is locked out) ----
+const COMMON_PASSWORDS = new Set(['password','password1','password123','12345678','123456789','qwerty123','iloveyou','admin123','tenzora','tenzora123','anime123','letmein123','welcome123','abc12345']);
+const passwordProblem = (password, username = '', email = '') => {
+  if (typeof password !== 'string' || !password) return 'Please enter a password.';
+  if (password.length < 8) return 'Password must be at least 8 characters.';
+  if (password.length > 128) return 'Password must be 128 characters or fewer.';
+  if (!/[a-z]/.test(password)) return 'Password needs a lowercase letter (a-z).';
+  if (!/[A-Z]/.test(password)) return 'Password needs an uppercase letter (A-Z).';
+  if (!/[0-9]/.test(password)) return 'Password needs a number (0-9).';
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password needs a symbol (for example ! @ # $).';
+  const lower = password.toLowerCase();
+  if (COMMON_PASSWORDS.has(lower)) return 'That password is too common. Please choose a stronger one.';
+  const local = String(email).split('@')[0].toLowerCase();
+  if ((username && lower.includes(String(username).toLowerCase())) || (local.length >= 3 && lower.includes(local))) {
+    return 'Password must not contain your username or email name.';
+  }
+  return null;
+};
+const fieldError = (res, status, field, code, message) =>
+  res.status(status).json({ success: false, field, code, message });
+
 // @desc    Register user
 export const register = async (req, res) => {
   try {
-    let { username, email, password } = req.body;
+    let { username, email, password, confirmPassword } = req.body || {};
     email = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    if (typeof username !== 'string' || !/^[a-zA-Z0-9_-]{3,32}$/.test(username.trim()) || typeof password !== 'string' || password.length < 6 || password.length > 128) {
-      return res.status(400).json({ success: false, message: 'Use a 3–32 character username and a 6–128 character password.' });
-    }
+    username = typeof username === 'string' ? username.trim().toLowerCase() : '';
 
-    if (username) {
-      username = username.trim().toLowerCase();
+    if (!username) return fieldError(res, 400, 'username', 'USERNAME_REQUIRED', 'Please enter a username.');
+    if (!/^[a-zA-Z0-9_-]{3,32}$/.test(username)) {
+      return fieldError(res, 400, 'username', 'USERNAME_INVALID', 'Username must be 3-32 characters: letters, numbers, underscore (_) or hyphen (-) only, no spaces.');
     }
-
-    if (!username || !email || !password) {
-      res.status(400);
-      throw new Error('Please add all fields');
-    }
-
-    // Enforce Gmail only
+    if (!email) return fieldError(res, 400, 'email', 'EMAIL_REQUIRED', 'Please enter your email address.');
+    // Enforce Gmail only (existing TenZora rule)
     if (!/^[^\s@]+@gmail\.com$/.test(email)) {
-      res.status(400);
-      throw new Error('Only @gmail.com accounts are allowed to register.');
+      return fieldError(res, 400, 'email', 'EMAIL_INVALID', 'Please enter a valid Gmail address (for example name@gmail.com). Only @gmail.com accounts can register.');
+    }
+    const pwProblem = passwordProblem(password, username, email);
+    if (pwProblem) return fieldError(res, 400, 'password', 'PASSWORD_WEAK', pwProblem);
+    if (confirmPassword !== undefined && confirmPassword !== password) {
+      return fieldError(res, 400, 'confirmPassword', 'PASSWORD_MISMATCH', 'Passwords do not match. Please type the same password again.');
     }
 
-    // Check if email already exists
+    // Free email/username held by a stale, never-verified signup (>7 days),
+    // so a fake-email registration cannot squat them forever.
+    const staleCutoff = new Date(Date.now() - UNVERIFIED_ACCOUNT_TTL_MS);
+    await User.deleteMany({
+      emailVerifiedAt: null,
+      createdAt: { $lt: staleCutoff },
+      $or: [{ email }, { username }],
+    });
+
+    // Duplicate email/username: clear, helpful message (user asked for this).
+    // Signup sits behind Turnstile + rate limiting; the resend and
+    // forgot-password endpoints stay anti-enumeration (generic response).
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      res.status(400);
-      throw new Error('User with this email already exists');
+      if (existingUser.emailVerifiedAt === null) {
+        return res.status(409).json({ success: false, field: 'email', code: 'EMAIL_NOT_VERIFIED', message: 'An account with this email is waiting for verification. Check your inbox for the verification link, or resend it below.' });
+      }
+      return fieldError(res, 409, 'email', 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists. Please sign in instead, or use Forgot Password if you cannot remember your password.');
     }
 
     if (await User.exists({ username })) {
-      return res.status(409).json({ success: false, message: 'Username is already taken.' });
+      return fieldError(res, 409, 'username', 'USERNAME_TAKEN', 'This username is already taken. Please choose a different username.');
     }
 
     // Create new user
@@ -134,36 +219,50 @@ export const register = async (req, res) => {
       role: 'user',
       avatar: '',
       displayName: username,
+      emailVerifiedAt: null,
       lastActive: new Date()
     };
 
     const createdUser = await User.create(newUser);
     if (createdUser) {
+      const verifyToken = issueVerificationToken(createdUser);
+      await createdUser.save();
+      let verificationUrl = null;
+      try {
+        verificationUrl = await sendVerificationEmail(createdUser, verifyToken);
+      } catch (mailError) {
+        // Do not leave a half-created account if the email cannot be sent:
+        // remove it so the user can simply try again (Google sign-in still works).
+        console.error('VERIFICATION EMAIL ERROR:', mailError.message);
+        await User.deleteOne({ _id: createdUser._id });
+        return res.status(503).json({ success: false, code: 'EMAIL_SEND_FAILED', message: 'We could not send the verification email right now. Please try again in a few minutes, or sign in with Google.' });
+      }
+      // No session token until the email link is confirmed.
       res.status(201).json({
         success: true,
-        message: 'User registered successfully',
-        token: generateToken(createdUser._id, req.env),
-        user: {
-          id: createdUser._id,
-          username: createdUser.username,
-          profileId: createdUser.profileId,
-          email: createdUser.email,
-          role: createdUser.role,
-          avatar: createdUser.avatar,
-          userFrame: createdUser.userFrame || null,
-          userTitle: createdUser.userTitle || null,
-          frame: createdUser.userFrame || null,
-          title: createdUser.userTitle || null,
-          displayName: createdUser.displayName
-        }
+        code: 'EMAIL_VERIFICATION_SENT',
+        message: 'Account created. We sent a verification link to your email — click it within 24 hours to activate your account.',
+        ...(verificationUrl ? { verificationUrl } : {}),
       });
     } else {
-      res.status(400);
-      throw new Error('Invalid user data');
+      return fieldError(res, 400, null, 'INVALID_USER_DATA', 'Invalid user data. Please check the form and try again.');
     }
   } catch (error) {
     console.error("REGISTER ERROR:", error);
-    res.status(error.code === 11000 ? 409 : error.name === 'ValidationError' ? 400 : res.statusCode === 400 ? 400 : 500).json({ success: false, message: error.code === 11000 ? 'An account with these details already exists.' : error.message });
+    if (error.code === 11000) {
+      // Race: two signups at the same moment - still name the exact field.
+      const field = error.keyPattern?.email ? 'email' : error.keyPattern?.username ? 'username' : null;
+      return res.status(409).json({
+        success: false, field,
+        code: field === 'email' ? 'EMAIL_ALREADY_REGISTERED' : 'USERNAME_TAKEN',
+        message: field === 'email'
+          ? 'An account with this email already exists. Please sign in instead.'
+          : field === 'username'
+            ? 'This username is already taken. Please choose a different username.'
+            : 'An account with these details already exists.',
+      });
+    }
+    return res.status(error.name === 'ValidationError' ? 400 : 500).json({ success: false, message: error.message });
   }
 };
 
@@ -182,6 +281,9 @@ export const login = async (req, res) => {
     let user = await User.findOne({ email });
 
     if (user && !user.isBot && typeof password === 'string' && (await bcrypt.compare(password, user.password))) {
+      if (user.emailVerifiedAt === null) {
+        return res.status(403).json({ success: false, code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email first. Check your inbox for the verification link, or resend it below.' });
+      }
       user.lastActive = new Date();
 
       // Generate profileId if it's missing
@@ -288,10 +390,17 @@ export const googleLogin = async (req, res) => {
         displayName: name || username,
         avatar: picture || '',
         role: 'user',
+        emailVerifiedAt: new Date(),
         lastActive: new Date()
       });
     } else {
       if (user.isBot) return res.status(403).json({ success: false, message: 'This account cannot sign in.' });
+      if (user.emailVerifiedAt === null) {
+        // Google verified this email, so a pending password signup is now verified.
+        user.emailVerifiedAt = new Date();
+        user.emailVerifyTokenHash = undefined;
+        user.emailVerifyExpire = undefined;
+      }
       user.lastActive = new Date();
       
       if (!user.avatar && picture) {
@@ -334,6 +443,53 @@ export const googleLogin = async (req, res) => {
   } catch (error) {
     console.error("GOOGLE LOGIN ERROR:", error);
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Confirm signup email verification link (public, token in body so
+// email link scanners that prefetch GET URLs cannot consume the token)
+export const verifyEmail = async (req, res) => {
+  try {
+    const { token } = req.body || {};
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+      return res.status(400).json({ success: false, code: 'VERIFY_INVALID', message: 'This verification link is invalid. Please request a new one.' });
+    }
+    // Atomic single-use: only succeeds while token hash matches and is unexpired.
+    const user = await User.findOneAndUpdate(
+      { emailVerifiedAt: null, emailVerifyTokenHash: hashToken(token), emailVerifyExpire: { $gt: new Date() } },
+      { $set: { emailVerifiedAt: new Date(), lastActive: new Date() }, $unset: { emailVerifyTokenHash: 1, emailVerifyExpire: 1, emailVerifySentAt: 1, emailVerifySendCount: 1, emailVerifyWindowStart: 1 } },
+      { new: true }
+    );
+    if (!user) {
+      return res.status(400).json({ success: false, code: 'VERIFY_EXPIRED_OR_USED', message: 'This verification link has expired or was already used. Sign in and resend a new link if needed.' });
+    }
+    return res.json({ success: true, message: 'Email verified. Welcome to TenZora!', token: generateToken(user._id, req.env, user.tokenVersion), user: publicUser(user) });
+  } catch (error) {
+    console.error('VERIFY EMAIL ERROR:', error);
+    return res.status(500).json({ success: false, message: 'Email verification failed. Please try again.' });
+  }
+};
+
+// @desc    Resend signup verification email (anti-enumeration: same response
+// whether the email exists, is already verified, or is rate limited)
+export const resendVerification = async (req, res) => {
+  const generic = { success: true, message: 'If this email has an unverified TenZora account, a new verification link has been sent. Check your inbox and spam folder.' };
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@gmail\.com$/.test(email)) return res.json(generic);
+    const user = await User.findOne({ email });
+    if (!user || user.isBot || user.emailVerifiedAt !== null) return res.json(generic);
+    const now = Date.now();
+    if (user.emailVerifySentAt && now - new Date(user.emailVerifySentAt).getTime() < VERIFY_RESEND_COOLDOWN_MS) return res.json(generic);
+    const windowStart = user.emailVerifyWindowStart ? new Date(user.emailVerifyWindowStart).getTime() : 0;
+    if (now - windowStart <= 24 * 60 * 60 * 1000 && (user.emailVerifySendCount || 0) >= VERIFY_MAX_SENDS_PER_DAY) return res.json(generic);
+    const token = issueVerificationToken(user);
+    await user.save();
+    const verificationUrl = await sendVerificationEmail(user, token);
+    return res.json({ ...generic, ...(verificationUrl ? { verificationUrl } : {}) });
+  } catch (error) {
+    console.error('RESEND VERIFICATION ERROR:', error.message);
+    return res.json(generic);
   }
 };
 
@@ -426,7 +582,8 @@ export const updateMe = async (req, res) => {
     }
 
     if (req.body.password) {
-      if (typeof req.body.password !== 'string' || req.body.password.length < 6 || req.body.password.length > 128) return res.status(400).json({ success: false, message: 'Password must be 6–128 characters.' });
+      const pwProblem = passwordProblem(req.body.password, user.username, user.email);
+      if (pwProblem) return fieldError(res, 400, 'password', 'PASSWORD_WEAK', pwProblem);
       if (!req.body.currentPassword) {
         return res.status(400).json({ success: false, message: 'Current password is required to change password' });
       }
@@ -691,7 +848,8 @@ export const resetPassword = async (req, res) => {
   try {
     const { password } = req.body;
     const { token } = req.params;
-    if (typeof password !== 'string' || password.length < 6 || password.length > 128) return res.status(400).json({ success: false, message: 'Password must be 6–128 characters.' });
+    const pwProblem = passwordProblem(password);
+    if (pwProblem) return fieldError(res, 400, 'password', 'PASSWORD_WEAK', pwProblem);
 
     // Get hashed token
     const resetPasswordToken = crypto

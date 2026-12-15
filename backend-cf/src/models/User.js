@@ -42,6 +42,17 @@ const userSchema = new mongoose.Schema({
   isBot: { type: Boolean, default: false },
   anilistOAuthState: String,
   anilistOAuthExpire: Date,
+  // Email verification (new password signups only).
+  // IMPORTANT grandfather rule: accounts created before this feature have NO
+  // emailVerifiedAt field (undefined) and are treated as verified, so no
+  // existing user is ever locked out. Only new registrations explicitly set
+  // emailVerifiedAt: null until the emailed link is confirmed.
+  emailVerifiedAt: { type: Date },
+  emailVerifyTokenHash: String,
+  emailVerifyExpire: Date,
+  emailVerifySentAt: Date,
+  emailVerifySendCount: { type: Number, default: 0 },
+  emailVerifyWindowStart: Date,
   pendingEmail: String,
   emailChangeToken: String,
   emailChangeExpire: Date,
@@ -134,6 +145,11 @@ userSchema.set('toJSON', {
     delete user.resetPasswordExpire;
     delete user.anilistOAuthState;
     delete user.anilistOAuthExpire;
+    delete user.emailVerifyTokenHash;
+    delete user.emailVerifyExpire;
+    delete user.emailVerifySentAt;
+    delete user.emailVerifySendCount;
+    delete user.emailVerifyWindowStart;
     delete user.emailChangeToken;
     delete user.emailChangeExpire;
     delete user.tokenVersion;

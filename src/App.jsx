@@ -45,6 +45,7 @@ const Admin = lazy(() => import("./pages/Admin"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const VerifyAccount = lazy(() => import('./pages/VerifyAccount'));
 const ChatRoom = lazy(() => import("./pages/ChatRoom"));
 const Community = lazy(() => import("./pages/Community"));
 const CommunityPostDetail = lazy(() => import("./pages/CommunityPostDetail"));
@@ -157,6 +158,7 @@ function AppRoutes() {
             <Route path="/admin" element={<Admin />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/verify-email/:token" element={<VerifyEmail />} />
+            <Route path="/verify-account/:token" element={<VerifyAccount />} />
             <Route path="/reset-password/:token" element={<ResetPassword />} />
             <Route path="/chat" element={<ChatRoom />} />
             <Route path="/community" element={<Community />} />

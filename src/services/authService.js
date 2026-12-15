@@ -14,8 +14,8 @@ export const loginWithGoogle = async (token, turnstileToken) => {
   return data;
 };
 
-export const register = async (username, email, password, turnstileToken) => {
-  const { data } = await authApi.post("/auth/register", { username, email, password, turnstileToken });
+export const register = async (username, email, password, turnstileToken, confirmPassword) => {
+  const { data } = await authApi.post("/auth/register", { username, email, password, confirmPassword, turnstileToken });
   return data;
 };
 
@@ -24,8 +24,9 @@ export const getMe = async () => {
   return data;
 };
 
-export const updateMe = async (profileData) => {
-  const { data } = await authApi.put("/auth/me", profileData);
+export const updateMe = async (profileData, options = {}) => {
+  const config = options.timeout ? { timeout: options.timeout } : undefined;
+  const { data } = await authApi.put("/auth/me", profileData, config);
   return data;
 };
 
@@ -51,5 +52,15 @@ export const disconnectAnilist = async () => {
 
 export const syncAnilist = async () => {
   const { data } = await authApi.post("/auth/anilist/sync");
+  return data;
+};
+
+export const verifyEmail = async (token) => {
+  const { data } = await authApi.post("/auth/email/verify", { token });
+  return data;
+};
+
+export const resendVerification = async (email) => {
+  const { data } = await authApi.post("/auth/email/resend", { email });
   return data;
 };
