@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Eye, EyeOff, ChevronRight, Info } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -90,6 +90,20 @@ export default function Home() {
   const { globalProgress, setGlobalProgress, user } = useAuth();
   
   const [activeSidebarTab, setActiveSidebarTab] = useState("TOP AIRING");
+  const sidebarRef = useRef(null);
+  useEffect(() => {
+    const el = sidebarRef.current;
+    if (!el) return;
+    const update = () => {
+      const top = Math.min(96, window.innerHeight - el.offsetHeight - 24);
+      el.style.top = top + "px";
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    return () => { ro.disconnect(); window.removeEventListener("resize", update); };
+  }, []);
 
   const [showContinueWatching, setShowContinueWatching] = useState(() => {
     const saved = localStorage.getItem('showContinueWatching');
@@ -186,7 +200,7 @@ export default function Home() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#050609] text-white selection:bg-discord-500/30">
+    <div className="relative min-h-screen overflow-x-clip bg-[#050609] text-white selection:bg-discord-500/30">
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div className="absolute left-1/2 top-0 h-[520px] w-[900px] -translate-x-1/2 bg-discord-600/[0.06] blur-[140px]" />
         <div className="absolute -right-40 top-[42%] h-[420px] w-[420px] bg-indigo-500/[0.035] blur-[120px]" />
@@ -311,7 +325,7 @@ export default function Home() {
           </div>
 
           {/* ─── RIGHT COLUMN (SIDEBAR) ─── */}
-          <div className="flex min-w-0 w-full shrink-0 flex-col gap-10 overflow-hidden border border-white/[0.07] bg-white/[0.012] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.18)] md:p-5 xl:w-[30%]">
+          <div ref={sidebarRef} className="flex min-w-0 w-full shrink-0 flex-col gap-10 overflow-hidden border border-white/[0.07] bg-white/[0.012] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.18)] md:p-5 xl:sticky xl:w-[30%]">
             <SidebarList 
               tabs={["TOP AIRING", "UPCOMING"]}
               activeTab={activeSidebarTab}
