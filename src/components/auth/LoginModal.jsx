@@ -302,7 +302,7 @@ export default function LoginModal({ isOpen, onClose }) {
             <FieldError message={fieldErrors.email} />
             {emailTaken && (
               <button type="button" onClick={() => switchMode(true)} className="self-start text-[12px] font-semibold text-white underline underline-offset-2 -mt-0.5 px-0.5">
-                Sign in with this email instead
+                Sign in or continue with Google
               </button>
             )}
 

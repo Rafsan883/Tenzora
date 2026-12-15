@@ -37,7 +37,7 @@ test('duplicate verified email and duplicate username get clear field errors', a
   assert.equal(dupEmail.status, 409);
   assert.equal(dupEmail.data.field, 'email');
   assert.equal(dupEmail.data.code, 'EMAIL_ALREADY_REGISTERED');
-  assert.match(dupEmail.data.message, /already exists.*sign in/i);
+  assert.match(dupEmail.data.message, /already registered.*sign in/i);
 
   const dupName = await req('/auth/register', { ...fresh(), username: a.username.toUpperCase() });
   assert.equal(dupName.status, 409);

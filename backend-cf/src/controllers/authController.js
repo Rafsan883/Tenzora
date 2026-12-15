@@ -187,8 +187,12 @@ export const register = async (req, res) => {
     // Free email/username held by a stale, never-verified signup (>7 days),
     // so a fake-email registration cannot squat them forever.
     const staleCutoff = new Date(Date.now() - UNVERIFIED_ACCOUNT_TTL_MS);
+    // NOTE: { emailVerifiedAt: null } in MongoDB also matches documents where
+    // the field is MISSING - i.e. every pre-feature (grandfathered) account,
+    // including Google sign-in accounts. $type:'null' matches only an
+    // explicit null, which only unverified password signups have.
     await User.deleteMany({
-      emailVerifiedAt: null,
+      emailVerifiedAt: { $type: 'null' },
       createdAt: { $lt: staleCutoff },
       $or: [{ email }, { username }],
     });
@@ -201,7 +205,7 @@ export const register = async (req, res) => {
       if (existingUser.emailVerifiedAt === null) {
         return res.status(409).json({ success: false, field: 'email', code: 'EMAIL_NOT_VERIFIED', message: 'An account with this email is waiting for verification. Check your inbox for the verification link, or resend it below.' });
       }
-      return fieldError(res, 409, 'email', 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists. Please sign in instead, or use Forgot Password if you cannot remember your password.');
+      return fieldError(res, 409, 'email', 'EMAIL_ALREADY_REGISTERED', 'This email is already registered. Please sign in, or continue with Google if you signed up with Google.');
     }
 
     if (await User.exists({ username })) {
@@ -256,7 +260,7 @@ export const register = async (req, res) => {
         success: false, field,
         code: field === 'email' ? 'EMAIL_ALREADY_REGISTERED' : 'USERNAME_TAKEN',
         message: field === 'email'
-          ? 'An account with this email already exists. Please sign in instead.'
+          ? 'This email is already registered. Please sign in, or continue with Google if you signed up with Google.'
           : field === 'username'
             ? 'This username is already taken. Please choose a different username.'
             : 'An account with these details already exists.',
@@ -456,7 +460,7 @@ export const verifyEmail = async (req, res) => {
     }
     // Atomic single-use: only succeeds while token hash matches and is unexpired.
     const user = await User.findOneAndUpdate(
-      { emailVerifiedAt: null, emailVerifyTokenHash: hashToken(token), emailVerifyExpire: { $gt: new Date() } },
+      { emailVerifiedAt: { $type: 'null' }, emailVerifyTokenHash: hashToken(token), emailVerifyExpire: { $gt: new Date() } },
       { $set: { emailVerifiedAt: new Date(), lastActive: new Date() }, $unset: { emailVerifyTokenHash: 1, emailVerifyExpire: 1, emailVerifySentAt: 1, emailVerifySendCount: 1, emailVerifyWindowStart: 1 } },
       { new: true }
     );
