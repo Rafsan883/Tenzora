@@ -660,7 +660,7 @@ export const ANIME_QUERY = `
 
 export async function fetchAnimeLogo(anilistId, title, lang = "en") {
   try {
-    const cached = localStorage.getItem(`logo_${anilistId}_${lang}`);
+    const cached = localStorage.getItem(`logo_v2_${anilistId}_${lang}`);
     if (cached) return cached;
     
     // Fallback public TMDB key if env is missing
@@ -688,8 +688,8 @@ export async function fetchAnimeLogo(anilistId, title, lang = "en") {
         if (!logoObj) logoObj = imgData.logos[0];
 
         if (logoObj) {
-          const logoUrl = `https://image.tmdb.org/t/p/w500${logoObj.file_path}`;
-          localStorage.setItem(`logo_${anilistId}_${lang}`, logoUrl);
+          const logoUrl = `https://image.tmdb.org/t/p/original${logoObj.file_path}`;
+          localStorage.setItem(`logo_v2_${anilistId}_${lang}`, logoUrl);
           return logoUrl;
         }
       }
@@ -1635,7 +1635,7 @@ export async function getTmdbAssets(titleObj) {
   if (titleCandidates.length === 0) return null;
 
   const primaryTitle = titleCandidates[0];
-  const cacheKey = `tmdb_assets_v4_${primaryTitle.replace(/\s+/g, '_')}`;
+  const cacheKey = `tmdb_assets_v5_${primaryTitle.replace(/\s+/g, '_')}`;
   const cachedData = cache.get(cacheKey);
   if (cachedData && !cachedData.failed) return cachedData;
   
@@ -1707,7 +1707,7 @@ export async function getTmdbAssets(titleObj) {
       if (logos.length > 0) {
         const enLogo = logos.find(l => l.iso_639_1 === 'en');
         const bestLogo = enLogo || logos[0];
-        logo = `https://image.tmdb.org/t/p/w500${bestLogo.file_path}`;
+        logo = `https://image.tmdb.org/t/p/original${bestLogo.file_path}`;
       }
 
       const videos = videosResponse?.data?.results || [];
@@ -1738,7 +1738,7 @@ export async function getTmdbPoster(titleObj) {
   const candidates = [...new Set([titles?.english, titles?.romaji].filter(t => typeof t === 'string' && t.trim()))];
   if (candidates.length === 0) return null;
 
-  const cacheKey = `tmdb_poster_v1_${candidates[0].replace(/\s+/g, '_')}`;
+  const cacheKey = `tmdb_poster_v2_${candidates[0].replace(/\s+/g, '_')}`;
   const cached = cache.get(cacheKey);
   if (cached && !cached.failed) return cached.url;
   if (cached?.failed) return null;
@@ -1752,7 +1752,7 @@ export async function getTmdbPoster(titleObj) {
       const { data } = await axios.get(`https://api.themoviedb.org/3/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(q)}`, { timeout: 8000 });
       const match = data.results?.find(r => r.poster_path && (r.media_type === 'tv' || r.media_type === 'movie'));
       if (match) {
-        const url = `https://image.tmdb.org/t/p/w500${match.poster_path}`;
+        const url = `https://image.tmdb.org/t/p/w780${match.poster_path}`;
         cache.set(cacheKey, { url }, 1000 * 60 * 60 * 24 * 7);
         return url;
       }

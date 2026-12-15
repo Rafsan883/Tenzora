@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, memo } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../../context/LanguageContext";
-import { optimizeImage } from "../../utils/image";
+import { optimizeImage, tmdbImageAtSize, cardPosterSrcSet } from "../../utils/image";
 import { getWatchUrl } from "../../utils/url";
 import { Mic, Plus } from "lucide-react";
 import { getTmdbPoster } from "../../services/api";
@@ -112,10 +112,29 @@ const AnimeCard = memo(({ anime }) => {
       >
         {isVisible && !imgError ? (
           <img
-            src={tmdbPoster || optimizeImage(anime.coverImage?.large || anime.coverImage?.extraLarge || anime.coverImage?.medium, 300)}
+            src={tmdbPoster ? tmdbImageAtSize(tmdbPoster, 'w500') : optimizeImage(anime.coverImage?.extraLarge || anime.coverImage?.large || anime.coverImage?.medium)}
+            srcSet={tmdbPoster ? cardPosterSrcSet(tmdbPoster) : undefined}
+            sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 220px"
             alt={title}
+            width={440}
+            height={660}
             loading="lazy"
-            onError={() => { if (tmdbPoster) setTmdbPoster(null); else setImgError(true); }}
+            decoding="async"
+            onError={(e) => {
+              // Fallback chain: TMDB poster -> AniList extraLarge -> large -> medium -> placeholder.
+              if (tmdbPoster) { setTmdbPoster(null); return; }
+              const target = e.currentTarget;
+              const fallbacks = [anime.coverImage?.large, anime.coverImage?.medium].filter(Boolean);
+              const step = Number(target.dataset.fallbackStep || 0);
+              const next = fallbacks[step];
+              target.dataset.fallbackStep = String(step + 1);
+              if (next) {
+                target.removeAttribute('srcset');
+                target.src = next;
+              } else {
+                setImgError(true);
+              }
+            }}
             className="h-full w-full object-cover brightness-[0.92] saturate-[0.88] transition-[transform,filter] duration-500 ease-out group-hover/poster:scale-[1.06] group-hover/poster:brightness-105 group-hover/poster:saturate-100"
           />
         ) : (

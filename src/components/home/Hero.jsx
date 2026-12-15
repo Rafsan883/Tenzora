@@ -5,7 +5,7 @@ import { addToWatchlist } from '../../services/watchlistService';
 import { animeIdentity } from '../../utils/animeIdentity';
 import { useAuth } from "../../hooks/useAuth";
 import LoginModal from "../auth/LoginModal";
-import { optimizeImage } from "../../utils/image";
+import { optimizeImage, tmdbImageAtSize, heroBackdropSrcSet, heroLogoSrcSet } from "../../utils/image";
 import { getWatchUrl } from "../../utils/url";
 import { fetchAnimeLogo, getTmdbAssets } from "../../services/api";
 import { useLanguage } from "../../context/LanguageContext";
@@ -151,6 +151,26 @@ export default function Hero({ data = [], isLoading }) {
   const lang = language === "JP" ? "ja" : "en";
 
   const displayData = useMemo(() => data?.slice(0, 10) || [], [data]);
+
+  // Preload the first hero backdrop (responsive) so the LCP image starts
+  // downloading before the slide renders. Removed on unmount / data change.
+  useEffect(() => {
+    const first = displayData[0];
+    const firstBackdrop = (first && tmdbAssets[first.id]?.backdrop) || first?.bannerImage || first?.coverImage?.extraLarge;
+    if (!firstBackdrop) return undefined;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = tmdbImageAtSize(firstBackdrop, 'w1280');
+    const srcSet = heroBackdropSrcSet(firstBackdrop);
+    if (srcSet) {
+      link.setAttribute('imagesrcset', srcSet);
+      link.setAttribute('imagesizes', '100vw');
+    }
+    link.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(link);
+    return () => { link.remove(); };
+  }, [displayData, tmdbAssets]);
   const timerRef = useRef(null);
 
   const advanceSlide = useCallback(() => {
@@ -290,20 +310,32 @@ export default function Hero({ data = [], isLoading }) {
             {/* Cinematic Blurred Background or Trailer */}
             <div className="absolute inset-0 overflow-hidden bg-[#050609]">
               <img
-                src={optimizeImage(backdrop, 1920)}
+                key={backdrop}
+                src={optimizeImage(tmdbImageAtSize(backdrop, 'w1280'))}
+                srcSet={heroBackdropSrcSet(backdrop)}
+                sizes="100vw"
                 alt={title}
-                fetchPriority={isFirst ? "high" : "auto"}
+                width={1920}
+                height={1080}
+                fetchPriority={isActive ? "high" : "auto"}
                 loading={isFirst ? "eager" : "lazy"}
                 decoding="async"
                 onError={(e) => {
-                  if (!e || (!e.target && !e.currentTarget)) return;
-                  const target = e.currentTarget || e.target;
-                  const fallback = anime.coverImage?.extraLarge;
-                  if (fallback && target.src !== fallback) {
-                    target.src = fallback;
+                  const target = e.currentTarget;
+                  // Fallback chain: TMDB backdrop -> AniList banner -> cover.
+                  // srcSet must be cleared or the browser keeps retrying it.
+                  const fallbacks = [anime.bannerImage, anime.coverImage?.extraLarge, anime.coverImage?.large]
+                    .filter((u) => u && u !== backdrop);
+                  // Step counter prevents ping-ponging between two failing URLs.
+                  const step = Number(target.dataset.fallbackStep || 0);
+                  const next = fallbacks[step];
+                  target.dataset.fallbackStep = String(step + 1);
+                  if (next) {
+                    target.removeAttribute('srcset');
+                    target.src = next;
                   }
                 }}
-                className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_20%] brightness-[0.85] saturate-[0.92] transition-[opacity,filter] duration-1000 md:object-center ${isActive && trailerId && ['playing', 'paused'].includes(videoState[anime.id]) ? 'opacity-0' : 'opacity-90'}`}
+                className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_20%] transition-opacity duration-1000 md:object-center ${isActive && trailerId && ['playing', 'paused'].includes(videoState[anime.id]) ? 'opacity-0' : 'opacity-100'}`}
               />
               {isActive && trailerReady && trailerId && videoState[anime.id] !== 'error' && (
                 <HeroTrailer 
@@ -318,9 +350,9 @@ export default function Hero({ data = [], isLoading }) {
                 />
               )}
               {/* Layered cinematic fades preserve contrast over poster art and video. */}
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_35%,transparent_0%,rgba(5,5,9,0.06)_42%,rgba(5,5,9,0.40)_100%)]" />
-              <div className="pointer-events-none absolute bottom-0 left-0 h-[55%] w-full bg-gradient-to-t from-[#050609] via-[#050609]/60 to-transparent" />
-              <div className="pointer-events-none absolute left-0 top-0 h-full w-[75%] bg-gradient-to-r from-[#050609]/[0.88] via-[#050609]/35 to-transparent md:w-[55%]" />
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_35%,transparent_0%,rgba(5,5,9,0.03)_42%,rgba(5,5,9,0.22)_100%)]" />
+              <div className="pointer-events-none absolute bottom-0 left-0 h-[45%] w-full bg-gradient-to-t from-[#050609] via-[#050609]/45 to-transparent" />
+              <div className="pointer-events-none absolute left-0 top-0 h-full w-[65%] bg-gradient-to-r from-[#050609]/70 via-[#050609]/20 to-transparent md:w-[45%]" />
             </div>
 
             {/* Content Container */}
@@ -329,11 +361,17 @@ export default function Hero({ data = [], isLoading }) {
 
                 {/* Anime Title or Logo */}
                 {logos[logoKey] ? (
-                  <img 
-                    src={logos[logoKey]} 
-                    alt={title} 
+                  <img
+                    src={tmdbImageAtSize(logos[logoKey], 'original')}
+                    srcSet={heroLogoSrcSet(logos[logoKey])}
+                    sizes="280px"
+                    alt={title}
+                    width={280}
+                    height={80}
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     className="mb-4 h-20 max-h-20 w-auto max-w-[280px] object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.9)]"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <h2 className="mb-4 line-clamp-2 text-3xl font-semibold leading-tight tracking-[-0.04em] text-white drop-shadow-[0_8px_24px_rgba(0,0,0,0.95)] md:text-4xl">
