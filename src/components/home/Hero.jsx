@@ -237,7 +237,14 @@ export default function Hero({ data = [], isLoading }) {
       if (!requestedLogos.current.has(logoKey)) {
         requestedLogos.current.add(logoKey);
         const title = lang === "ja" ? (anime.title?.romaji || anime.title?.native) : (anime.title?.english || anime.title?.romaji);
-        const logo = await fetchAnimeLogo(anime.id, title, lang);
+        const logo = await fetchAnimeLogo(anime.id, title, lang, {
+          english: anime.title?.english,
+          romaji: anime.title?.romaji,
+          native: anime.title?.native,
+          year: anime.seasonYear || anime.startDate?.year,
+          format: anime.format,
+          countryOfOrigin: anime.countryOfOrigin,
+        });
         if (logo) {
           setLogos(prev => ({ ...prev, [logoKey]: logo }));
         }
@@ -257,6 +264,9 @@ export default function Hero({ data = [], isLoading }) {
         english: anime.title?.english,
         romaji: anime.title?.romaji,
         native: anime.title?.native,
+        year: anime.seasonYear || anime.startDate?.year,
+        format: anime.format,
+        countryOfOrigin: anime.countryOfOrigin,
       });
       if (isMounted && assets && !assets.failed) {
         setTmdbAssets(prev => ({ ...prev, [anime.id]: assets }));

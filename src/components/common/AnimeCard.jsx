@@ -38,7 +38,11 @@ const AnimeCard = memo(({ anime }) => {
   useEffect(() => {
     if (!isVisible || tmdbRequested.current || !anime?.title) return;
     tmdbRequested.current = true;
-    getTmdbPoster(anime.title).then(url => { if (url) setTmdbPoster(url); });
+    getTmdbPoster(anime.title, {
+      year: anime.seasonYear || anime.startDate?.year,
+      format: anime.format,
+      countryOfOrigin: anime.countryOfOrigin,
+    }).then(url => { if (url) setTmdbPoster(url); });
   }, [isVisible, anime?.id]);
 
   if (!anime) return null;
