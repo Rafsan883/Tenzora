@@ -83,7 +83,7 @@ export default function AccountSidebar({ onAvatarEdit, customization }) {
         <div className="flex items-center gap-2">
           <h2 className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-white font-sans">{displayName}</h2>
           <span className="text-cyan-300">✦</span>
-          <span className="hidden items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400 sm:flex">
+          <span className="flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
             <span className="h-1 w-1 rounded-full bg-emerald-400" /> Verified
           </span>
         </div>
@@ -122,48 +122,23 @@ export default function AccountSidebar({ onAvatarEdit, customization }) {
   );
 
   return (
-    <>
-      <aside className="hidden w-[384px] shrink-0 rounded-[20px] border border-white/[0.07] bg-[#151517] p-6 shadow-[0_20px_60px_rgba(0,0,0,.18)] lg:sticky lg:top-[148px] lg:block">
+    <div data-profile-ui="anixo-exact-v3" className="w-full">
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide lg:mx-0 lg:px-0">{renderMenu(true)}</div>
+      <div className="mx-auto mt-3 w-full max-w-[1418px] rounded-[20px] border border-white/[0.08] bg-[#151517] px-5 py-6 shadow-[0_20px_60px_rgba(0,0,0,.18)]">
         {renderProfileIdentity()}
-
         <div className="mt-6 border-t border-white/[0.08] pt-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="flex items-center gap-2 text-white/45"><span className="text-cyan-400">ϟ</span> Total Mana</span>
-              <strong className="font-bold text-cyan-400">{getMana(user)}</strong>
-            </div>
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="flex items-center gap-2 text-white/45"><span className="text-white/45">▣</span> Member Since</span>
-              <strong className="font-bold text-white/75">{getMemberSince(user.createdAt)}</strong>
-            </div>
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="flex items-center gap-2 text-white/45"><span className="text-white/45">♢</span> Account Type</span>
-              <strong className="font-bold text-white/75">{roleLabel}</strong>
-            </div>
+            <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-white/45"><span className="text-cyan-400">ϟ</span> Total Mana</span><strong className="font-bold text-cyan-400">{getMana(user)}</strong></div>
+            <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-white/45"><span className="text-white/45">▣</span> Member Since</span><strong className="font-bold text-white/75">{getMemberSince(user.createdAt)}</strong></div>
+            <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-white/45"><span className="text-white/45">♢</span> Account Type</span><strong className="font-bold text-white/75">{roleLabel}</strong></div>
           </div>
-
           <div className="mt-4 border-t border-white/[0.07] pt-3">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-bold">
-              <span className="text-cyan-400">Side Character</span>
-              <span className="text-white/70">{progress.toFixed(2)}%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-              <div className="h-full rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,.55)] transition-all duration-700" style={{ width: `${progress}%` }} />
-            </div>
+            <div className="mb-2 flex items-center justify-between text-[11px] font-bold"><span className="text-cyan-400">Side Character</span><span className="text-white/70">{progress.toFixed(2)}%</span></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"><div className="h-full rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,.55)] transition-all duration-700" style={{ width: `${progress}%` }} /></div>
           </div>
-
-          <Link to={`/user/${profileId}`} className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] py-3 text-[13px] font-bold text-white/70 transition-all hover:border-white/20 hover:bg-white/[0.08] hover:text-white">
-            View Public Profile <ExternalLink size={14} />
-          </Link>
+          <Link to={`/user/${profileId}`} className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] py-3 text-[13px] font-bold text-white/70 transition-all hover:border-white/20 hover:bg-white/[0.08] hover:text-white">View Public Profile <ExternalLink size={14} /></Link>
         </div>
-
-        {renderMenu()}
-      </aside>
-
-      <div className="mb-5 rounded-2xl border border-white/[0.08] bg-[#151517] p-4 lg:hidden">
-        {renderProfileIdentity(true)}
-        <div className="mt-4 overflow-x-auto scrollbar-hide">{renderMenu(true)}</div>
       </div>
-    </>
+    </div>
   );
 }
