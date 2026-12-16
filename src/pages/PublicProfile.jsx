@@ -19,7 +19,7 @@ export default function PublicProfile() {
  const [error, setError] = useState(null);
  const [totalEpisodes, setTotalEpisodes] = useState(0);
 
- const [activeTab, setActiveTab] = useState("activity");
+ const [activeTab, setActiveTab] = useState("overview");
  const [listPage, setListPage] = useState(1);
  const [activityPage, setActivityPage] = useState(1);
  const ITEMS_PER_PAGE = 24;
@@ -65,6 +65,9 @@ export default function PublicProfile() {
  id
  title { romaji english }
  coverImage { large }
+ genres
+ duration
+ averageScore
  episodes
  }
  }
@@ -148,10 +151,49 @@ export default function PublicProfile() {
  );
  }
 
+ // PUBLIC_PROFILE_EXACT_V1: real stats/breakdowns from this user's watchlist.
+ const genreCounts = {};
+ watchlist.forEach((w) => {
+ const gs = w.anime?.genres || w.genres || w.animeGenres || [];
+ (Array.isArray(gs) ? gs : []).forEach((g) => {
+ const name = typeof g === "string" ? g : g?.name;
+ if (name) genreCounts[name] = (genreCounts[name] || 0) + 1;
+ });
+ });
+ const topGenres = Object.entries(genreCounts)
+ .map(([name, count]) => ({ name, count }))
+ .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+ .slice(0, 6);
+ const statusBucket = (s) => {
+ const v = String(s || "").toLowerCase();
+ if (v.includes("watch") || v.includes("current")) return "Watching";
+ if (v.includes("complet")) return "Completed";
+ if (v.includes("plan")) return "Planning";
+ if (v.includes("hold") || v.includes("drop") || v.includes("pause")) return "On-Hold / Dropped";
+ return null;
+ };
+ const distribution = ["Watching", "Completed", "Planning", "On-Hold / Dropped"].map((label) => ({
+ label,
+ count: watchlist.filter((w) => statusBucket(w.status) === label).length,
+ }));
+ const pct = (n) => (watchlist.length ? Math.round((n / watchlist.length) * 100) : 0);
+ const durations = watchlist.map((w) => w.anime?.duration).filter((d) => d > 0);
+ const avgDuration = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : 24;
+ const daysWatched = totalEpisodes ? (totalEpisodes * avgDuration) / 1440 : 0;
+ const scores = watchlist.map((w) => {
+ const own = Number(w.score ?? w.rating ?? w.userScore ?? 0);
+ if (own > 0) return own > 10 ? own / 10 : own;
+ return w.anime?.averageScore ? w.anime.averageScore / 10 : 0;
+ }).filter((s) => s > 0);
+ const meanScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+ const copyProfileUrl = async () => {
+ try { await navigator.clipboard.writeText(window.location.href); } catch (e) { /* clipboard unavailable */ }
+ };
+
  const tabs = [
- { id: "activity", label: "Activity", icon: Clock },
- { id: "overview", label: "Overview", icon: Eye },
- { id: "watchlist", label: `List (${watchlist.length})`, icon: Heart }
+ { id: "overview", label: "Overview" },
+ { id: "watchlist", label: `Anime List (${watchlist.length})` },
+ { id: "activity", label: `Activity (${activityFeed.length})` }
  ];
 
  return (
@@ -161,14 +203,14 @@ export default function PublicProfile() {
  {/* ===== HEADER / BANNER ===== */}
  <div className="w-full relative mt-[56px] sm:mt-[64px] md:mt-[80px]">
  {/* Banner */}
-  <div className="relative h-32 w-full overflow-hidden border-b border-white/[0.06] sm:h-40 md:h-56 lg:h-64">
+  <div className="relative mx-4 h-36 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11131a] sm:mx-6 sm:h-44 md:mx-auto md:h-52 md:max-w-[1200px]">
  {watchlist[0]?.anime?.coverImage?.large ? (
  <>
  <img src={watchlist[0].anime.coverImage.large} alt="" className="w-full h-full object-cover opacity-20 blur-sm scale-110" />
  <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/80 to-[#0a0a0a]/30" />
  </>
  ) : (
- <div className="absolute inset-0 bg-gradient-to-br from-red-950/30 via-neutral-900 to-[#0a0a0a]" />
+ <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(90,110,180,0.25),transparent_60%),linear-gradient(180deg,#14161f,#0d0f16)]" />
  )}
  </div>
 
@@ -204,65 +246,37 @@ export default function PublicProfile() {
  
  {/* Name & Meta */}
  <div className="flex-1 text-center mb-1 md:mb-3">
-  <h1 className="mb-0.5 flex flex-wrap items-center gap-2 text-xl font-black tracking-tight text-white sm:mb-1 sm:text-2xl md:text-3xl lg:text-4xl">
+  <h1 className="mb-0.5 flex flex-wrap items-center justify-center gap-2 text-xl font-black tracking-tight text-white sm:mb-1 sm:text-2xl md:text-3xl lg:text-4xl">
  {profile.displayName || profile.username}
  {profile.profileId === 'c34e7bbb' && (
  <span className="px-2 py-0.5 bg-rose-600 text-white text-[10px] md:text-[12px] font-black uppercase tracking-wider rounded border border-rose-500/50 leading-none mt-1">RANDI KA BACCHA</span>
  )}
  </h1>
- <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 sm:gap-3 text-white/50 text-[11px] sm:text-xs font-medium">
- <span className="flex items-center gap-1">
- <User size={12} className="sm:w-3.5 sm:h-3.5" /> @{(profile.displayName && profile.displayName !== profile.username) ? profile.profileId : profile.username}
- </span>
- <span className="flex items-center gap-1">
- <Calendar size={12} className="sm:w-3.5 sm:h-3.5" /> {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
- </span>
- {profile.anilistConnected && (
- <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider rounded border border-blue-500/30">
- AniList
- </span>
- )}
+ <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium text-white/50 sm:text-[13px]">
+ <span>@{profile.username}</span>
+ <span>•</span>
+ <span>Joined {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
  </div>
 
- {/* Mobile Stats Bar - compact inline stats for mobile */}
- <div className="flex items-center justify-center md:hidden gap-4 mt-3">
- <div className="text-center">
- <div className="text-base font-black text-white">{watchlist.length}</div>
- <div className="text-[9px] text-white/40 uppercase tracking-wider font-bold">Anime</div>
- </div>
- <div className="w-px h-6 bg-white/10" />
- <div className="text-center">
- <div className="text-base font-black text-white">{totalEpisodes}+</div>
- <div className="text-[9px] text-white/40 uppercase tracking-wider font-bold">Episodes</div>
- </div>
- <div className="w-px h-6 bg-white/10" />
- <div className="text-center">
- <div className="text-base font-black text-white">{recentComments.length}</div>
- <div className="text-[9px] text-white/40 uppercase tracking-wider font-bold">Comments</div>
- </div>
- </div>
  </div>
  </div>
  
+ <div className="flex flex-col items-center gap-2.5 pb-1 pt-1">
+ <button type="button" onClick={copyProfileUrl} aria-label="Copy profile URL" className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-white/70 transition-colors hover:bg-white/[0.1]">⧉</button>
+ <button type="button" onClick={copyProfileUrl} className="rounded-lg border border-white/10 bg-white/[0.06] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/[0.12]">⧉&nbsp; Copy profile URL</button>
+ </div>
  {/* MANA_SERVER_V2: Mana rank ladder (approved preview) */}
  <ManaSection profile={profile} />
  {/* Tabs - horizontal scroll on mobile */}
- <div className="flex items-center gap-1 sm:gap-4 pt-2 sm:pt-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+ <div className="flex items-center gap-2 sm:gap-3 pt-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
  {tabs.map(t => {
- const Icon = t.icon;
  return (
  <button
  key={t.id}
  onClick={() => setActiveTab(t.id)}
- className={`pb-2.5 sm:pb-3 px-2.5 sm:px-3 flex items-center gap-1.5 text-[11px] sm:text-[12px] font-bold uppercase tracking-wider whitespace-nowrap transition-colors relative ${
-  activeTab === t.id ? "rounded-lg bg-white px-3 text-[#111]" : "text-white/35 active:text-white/60"
- }`}
+ className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-[12px] font-bold transition-colors sm:text-[13px] ${activeTab === t.id ? "bg-white text-[#111]" : "border border-white/10 bg-white/[0.04] text-white/55 hover:text-white"}`}
  >
- <Icon size={13} className="sm:w-3.5 sm:h-3.5" />
  {t.label}
- {activeTab === t.id && (
-  <div className="absolute bottom-0 left-0 right-0 h-[2px] rounded-t bg-cyan-400" />
- )}
  </button>
  );
  })}
@@ -289,58 +303,66 @@ export default function PublicProfile() {
  
  {/* OVERVIEW TAB */}
  {activeTab === "overview" && (
- <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
- {/* Stats - hidden on mobile (shown inline above), visible on desktop */}
- <div className="hidden md:block md:col-span-1 space-y-4">
-  <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#151517] p-5 shadow-[0_16px_40px_rgba(0,0,0,.12)]">
- <div>
- <div className="text-white/40 text-[10px] font-bold uppercase tracking-widest mb-1">Total Anime</div>
- <div className="text-2xl font-black">{watchlist.length}</div>
+ <div className="space-y-4 sm:space-y-6">
+ <div className="rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-5 sm:p-6">
+ <h3 className="text-lg font-bold text-white sm:text-xl">Watching Statistics</h3>
+ <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
+ {[
+ ["TOTAL ANIME", watchlist.length.toLocaleString()],
+ ["EPISODES", totalEpisodes.toLocaleString()],
+ ["DAYS WATCHED", daysWatched.toFixed(1)],
+ ["MEAN SCORE", meanScore ? meanScore.toFixed(1) : "—"],
+ ].map(([label, value]) => (
+ <div key={label} className="rounded-xl border border-white/[0.07] bg-[#101114] px-4 py-3.5">
+ <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{label}</div>
+ <div className="mt-1 text-xl font-black text-white sm:text-2xl">{value}</div>
  </div>
-  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400/10">
-  <Tv size={20} className="text-cyan-400" />
- </div>
- </div>
-  <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#151517] p-5 shadow-[0_16px_40px_rgba(0,0,0,.12)]">
- <div>
- <div className="text-white/40 text-[10px] font-bold uppercase tracking-widest mb-1">Episodes Watched</div>
- <div className="text-2xl font-black">{totalEpisodes}+</div>
- </div>
- <div className="w-11 h-11 bg-blue-500/10 rounded-full flex items-center justify-center">
- <Eye size={20} className="text-blue-500" />
+ ))}
  </div>
  </div>
+ <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[1.9fr_1fr]">
+ <div className="rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-5 sm:p-6">
+ <h3 className="text-lg font-bold text-white sm:text-xl">Genre Breakdown</h3>
+ <p className="mt-1 text-[13px] text-white/45">Top genres calculated from {watchlist.length} anime in list</p>
+ {topGenres.length > 0 ? (
+ <div className="mt-5 space-y-4">
+ {topGenres.map((g) => (
+ <div key={g.name}>
+ <div className="flex items-center justify-between gap-3">
+ <span className="text-sm font-bold text-white">{g.name}</span>
+ <span className="text-[13px] text-white/45">{g.count} · {pct(g.count)}%</span>
  </div>
-
- {/* Recent Activity */}
- <div className="md:col-span-2 space-y-5 sm:space-y-8">
- <div>
- <h3 className="text-sm sm:text-base font-bold mb-3 sm:mb-4 flex items-center gap-2">
-  <Clock size={16} className="text-cyan-400" /> Recent Activity
- </h3>
- {recentProgress.length > 0 ? (
- <div className="space-y-2 sm:space-y-0 sm:grid sm:grid-cols-2 sm:gap-3">
- {recentProgress.slice(0, 6).map(p => (
-  <Link key={p._id} to={`/watch/${p.animeId}?ep=${p.episode}`} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#151517] p-2.5 transition-colors hover:bg-white/[0.06] active:bg-white/[0.08] sm:p-3">
- <div className="w-10 h-14 sm:w-12 sm:h-16 rounded overflow-hidden bg-white/5 shrink-0">
- {p.anime?.coverImage?.large || p.coverImage ? (
- <img src={p.anime?.coverImage?.large || p.coverImage} alt="" className="w-full h-full object-cover" />
- ) : (
- <div className="w-full h-full flex items-center justify-center"><PlayCircle size={14} className="text-white/20" /></div>
- )}
+ <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.08]">
+ <div className="h-full rounded-full bg-cyan-400" style={{ width: `${topGenres[0].count ? (g.count / topGenres[0].count) * 100 : 0}%` }} />
  </div>
- <div className="flex-1 min-w-0">
- <div className="text-[12px] sm:text-sm font-bold truncate text-white mb-0.5">
- {p.anime?.title?.english || p.anime?.title?.romaji || p.title || "Unknown Anime"}
  </div>
- <div className="text-[10px] sm:text-xs font-medium text-white/40">Episode {p.episode}</div>
- </div>
- </Link>
  ))}
  </div>
  ) : (
- <p className="text-white/30 text-xs sm:text-sm">No recent activity.</p>
+ <p className="py-16 text-center text-sm text-white/40">No genre data available yet.</p>
  )}
+ </div>
+ <div className="rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-5 sm:p-6">
+ <div className="flex flex-wrap items-start justify-between gap-2">
+ <div>
+ <h3 className="text-lg font-bold text-white sm:text-xl">Watchlist Distribution</h3>
+ <p className="mt-1 text-[13px] text-white/45">Status breakdown across catalog</p>
+ </div>
+ <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[12px] font-bold text-white/80">{watchlist.length} Titles</span>
+ </div>
+ <div className="mt-5 space-y-2.5">
+ {distribution.map((row) => (
+ <div key={row.label} className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-[#121318] px-3.5 py-3">
+ <span className="h-2.5 w-2.5 shrink-0 bg-white/80" />
+ <span className="flex-1 text-sm font-bold text-white">{row.label}</span>
+ <span className="text-sm font-black text-white">{row.count}</span>
+ <span className="w-9 text-right text-[13px] text-white/40">{pct(row.count)}%</span>
+ </div>
+ ))}
+ </div>
+ <button type="button" onClick={() => setActiveTab("watchlist")} className="mt-3 w-full rounded-lg bg-white/[0.14] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-white/[0.2]">
+ Explore Watchlist ↗
+ </button>
  </div>
  </div>
  </div>
