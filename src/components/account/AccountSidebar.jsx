@@ -1,6 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import DecoratedAvatar from "../user/DecoratedAvatar";
+import { useState } from "react"; // MANA_SERVER_V2
+import { ManaModal, manaRankOf } from "../mana/ManaSection.jsx"; // MANA_SERVER_V2
 import {
   User,
   Clock3,
@@ -51,7 +53,10 @@ export default function AccountSidebar({ onAvatarEdit, customization }) {
   const avatar = customization?.avatar ?? user.avatar;
   const frame = customization?.frame;
   const title = customization?.title;
-  const progress = Math.max(0, Math.min(100, Number(user.sideCharacterProgress ?? user.manaProgress ?? 0)));
+  // MANA_SERVER_V2: real rank/progress from server-stored mana
+  const manaInfo = manaRankOf(user.mana ?? user.totalMana ?? 0);
+  const progress = manaInfo.progress;
+  const [manaOpen, setManaOpen] = useState(false);
   const roleLabel = user.role && user.role !== "user"
     ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
     : "Standard Member";
@@ -123,6 +128,7 @@ export default function AccountSidebar({ onAvatarEdit, customization }) {
 
   return (
     <div data-profile-ui="anixo-exact-v3" className="w-full">
+      {manaOpen && <ManaModal mana={user.mana ?? user.totalMana ?? 0} onClose={() => setManaOpen(false)} />}
       <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-hide lg:mx-0 lg:px-0">{renderMenu(true)}</div>
       <div className="mx-auto mt-3 w-full max-w-[1418px] rounded-[20px] border border-white/[0.08] bg-[#151517] px-5 py-6 shadow-[0_20px_60px_rgba(0,0,0,.18)]">
         {renderProfileIdentity()}
@@ -133,7 +139,7 @@ export default function AccountSidebar({ onAvatarEdit, customization }) {
             <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-white/45"><span className="text-white/45">♢</span> Account Type</span><strong className="font-bold text-white/75">{roleLabel}</strong></div>
           </div>
           <div className="mt-4 border-t border-white/[0.07] pt-3">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-bold"><span className="text-cyan-400">Side Character</span><span className="text-white/70">{progress.toFixed(2)}%</span></div>
+            <div className="mb-2 flex items-center justify-between text-[11px] font-bold"><button type="button" onClick={() => setManaOpen(true)} className="text-cyan-400 hover:underline">{manaInfo.current.name}</button><span className="text-white/70">{progress.toFixed(2)}%</span></div>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"><div className="h-full rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,.55)] transition-all duration-700" style={{ width: `${progress}%` }} /></div>
           </div>
           <Link to={`/user/${profileId}`} className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] py-3 text-[13px] font-bold text-white/70 transition-all hover:border-white/20 hover:bg-white/[0.08] hover:text-white">View Public Profile <ExternalLink size={14} /></Link>

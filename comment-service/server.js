@@ -6,6 +6,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
+import { awardRealtimeCommentMana } from './manaComment.js'; // MANA_SERVER_V2
 
 dotenv.config({ path: '../.env' });
 
@@ -242,6 +243,8 @@ io.on('connection', (socket) => {
             });
 
             await newComment.save();
+            // MANA_SERVER_V2: episode comment Mana (+5, max +25/day), fire-and-forget
+            awardRealtimeCommentMana(mongoose.connection.db, socket.user._id, newComment._id).catch(() => {});
 
             // Always refresh decorations from MongoDB immediately before broadcasting.
             const broadcastUser = await getLatestUser(socket.user.id);
@@ -311,6 +314,11 @@ io.on('connection', (socket) => {
 
             comment.replies.push(newReply);
             await comment.save();
+            // MANA_SERVER_V2: episode reply Mana (+5, max +25/day), fire-and-forget
+            const insertedReply = comment.replies[comment.replies.length - 1];
+            if (insertedReply?._id) {
+                awardRealtimeCommentMana(mongoose.connection.db, socket.user._id, insertedReply._id).catch(() => {});
+            }
 
             // Always refresh decorations from MongoDB immediately before broadcasting.
             const broadcastUser = await getLatestUser(socket.user.id);

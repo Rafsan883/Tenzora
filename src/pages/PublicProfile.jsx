@@ -6,6 +6,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import { User, Calendar, PlayCircle, Clock, Heart, Eye, Tv, MessageCircle, Ban, Crown, Shield, ChevronLeft, ChevronRight } from "lucide-react";
 import DecoratedAvatar from "../components/user/DecoratedAvatar";
+import ManaSection from "../components/mana/ManaSection.jsx"; // MANA_SERVER_V2
 
 export default function PublicProfile() {
  const { profileId } = useParams();
@@ -243,6 +244,8 @@ export default function PublicProfile() {
  </div>
  </div>
  
+ {/* MANA_SERVER_V2: Mana rank ladder (approved preview) */}
+ <ManaSection profile={profile} />
  {/* Tabs - horizontal scroll on mobile */}
  <div className="flex items-center gap-1 sm:gap-4 pt-2 sm:pt-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
  {tabs.map(t => {

@@ -9,6 +9,7 @@ import progressRoutes from './routes/progressRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import manaRoutes from './routes/manaRoutes.js'; // MANA_SERVER_V2
 import aiRoutes from './routes/aiRoutes.js';
 import communityRoutes from './routes/communityRoutes.js';
 import aiBotRoutes from './routes/aiBotRoutes.js';
@@ -107,6 +108,7 @@ app.use('/progress', progressRoutes);
 app.use('/settings', settingsRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/users', userRoutes);
+app.use('/mana', manaRoutes); // MANA_SERVER_V2
 app.use('/ai', aiRoutes);
 app.use('/community', communityRoutes);
 app.use('/ai-bot', aiBotRoutes);

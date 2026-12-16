@@ -105,6 +105,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  // MANA_SERVER_V2: server-stored Mana balance (MongoDB, follows the account
+  // to every device). Legacy accounts have no field -> read as 0.
+  mana: { type: Number, default: 0, min: 0 },
+  manaStreakDays: { type: Number, default: 0, min: 0 },
+  manaLastLoginDay: { type: String, default: null },
   aiInsultStrikes: {
     type: Number,
     default: 0

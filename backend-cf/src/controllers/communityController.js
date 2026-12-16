@@ -1,6 +1,7 @@
 import CommunityPost from '../models/CommunityPost.js';
 import CommunityComment from '../models/CommunityComment.js';
 import Notification from '../models/Notification.js';
+import { awardCommentMana } from '../services/manaService.js'; // MANA_SERVER_V2
 
 // @desc    Get community posts (paginated, filterable, sortable)
 // @route   GET /community/posts
@@ -441,6 +442,8 @@ export const addComment = async (req, res) => {
 
     // Increment comment count on post
     await CommunityPost.updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
+    // MANA_SERVER_V2: comment Mana (never blocks/fails the comment)
+    await awardCommentMana({ userId: req.user._id, commentId: comment._id }).catch(() => {});
 
     // Send notification
     try {

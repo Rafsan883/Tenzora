@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import Progress from '../models/Progress.js';
+import { publicMana } from '../services/manaService.js'; // MANA_SERVER_V2
 import mongoose from 'mongoose';
 
 // @desc    Get public user profile
@@ -60,6 +61,7 @@ export const getPublicProfile = async (req, res) => {
         userTitle: user.userTitle,
         role: user.role,
         createdAt: user.createdAt,
+        ...publicMana(user), // MANA_SERVER_V2
         anilistConnected: !!(user.anilist && user.anilist.id),
         banUntil: user.banUntil,
         bannedByRole: user.bannedByRole

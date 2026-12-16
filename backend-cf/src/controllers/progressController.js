@@ -1,6 +1,7 @@
 import Progress from '../models/Progress.js';
 import axios from 'axios';
 import User from '../models/User.js';
+import { awardWatchMana } from '../services/manaService.js'; // MANA_SERVER_V2
 
 // Helper to sync progress to AniList
 const syncToAnilist = async (user, animeId, anilistId, episode) => {
@@ -56,6 +57,8 @@ export const saveProgress = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
 
+    // MANA_SERVER_V2: previous position, for genuine-watch Mana buckets
+    const prevProgress = await Progress.findOne({ user: req.user._id, animeId: key }).lean().catch(() => null);
     const progress = await Progress.findOneAndUpdate(
       { user: req.user._id, animeId: key },
       { 
@@ -70,6 +73,8 @@ export const saveProgress = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
     );
 
+    // MANA_SERVER_V2: watch Mana (never blocks/fails the progress save)
+    await awardWatchMana({ userId: req.user._id, animeId: key, episode, prev: prevProgress, currentTime }).catch(() => {});
     // Sync to AniList in background if linked
     if (req.user.anilist?.accessToken && (!isMAL || anilistId)) {
       syncToAnilist(req.user, animeId, anilistId, episode);

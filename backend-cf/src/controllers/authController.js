@@ -7,6 +7,7 @@ import axios from 'axios';
 import crypto from 'crypto';
 import process from 'node:process';
 import sendEmail from '../utils/sendEmail.js';
+import { claimDailyMana } from '../services/manaService.js'; // MANA_SERVER_V2
 import bcrypt from 'bcryptjs';
 
 // Data API Removed for Standard Mongoose Driver
@@ -303,6 +304,9 @@ export const login = async (req, res) => {
       }
 
       await user.save();
+      // MANA_SERVER_V2: daily-login Mana, once per Dhaka day per account
+      const manaClaim = await claimDailyMana(user._id).catch(() => null);
+      if (manaClaim) user.mana = manaClaim.mana;
 
       res.json({
         success: true,
@@ -319,7 +323,8 @@ export const login = async (req, res) => {
           userTitle: user.userTitle || null,
           frame: user.userFrame || null,
           title: user.userTitle || null,
-          displayName: user.displayName
+          displayName: user.displayName,
+          mana: user.mana ?? 0 // MANA_SERVER_V2
         },
       });
     } else {
@@ -425,6 +430,9 @@ export const googleLogin = async (req, res) => {
       await user.save();
     }
 
+    // MANA_SERVER_V2: daily-login Mana, once per Dhaka day per account
+    const manaClaim = await claimDailyMana(user._id).catch(() => null);
+    if (manaClaim) user.mana = manaClaim.mana;
     res.json({
       success: true,
       message: 'Google Login successful',
@@ -440,7 +448,8 @@ export const googleLogin = async (req, res) => {
         userTitle: user.userTitle || null,
         frame: user.userFrame || null,
         title: user.userTitle || null,
-        displayName: user.displayName
+        displayName: user.displayName,
+        mana: user.mana ?? 0 // MANA_SERVER_V2
       }
     });
 
@@ -519,6 +528,9 @@ export const getMe = async (req, res) => {
       await user.save();
     }
 
+    // MANA_SERVER_V2: existing sessions also claim the daily Mana here
+    const manaClaim = await claimDailyMana(user._id).catch(() => null);
+    if (manaClaim) { user.mana = manaClaim.mana; user.manaStreakDays = manaClaim.streakDays ?? user.manaStreakDays; }
     res.json({
       success: true,
       user: user.toJSON()

@@ -21,6 +21,7 @@ const mergeSavedAppearance = (userData) => {
 // Temporary UI-only auth bypass. It is limited to Vite development mode on
 // localhost so deployed builds always use the normal authentication flow.
 const LOCAL_AUTH_BYPASS = import.meta.env.DEV
+  && import.meta.env.VITE_NO_LOCAL_AUTH_BYPASS !== "true"
   && typeof window !== "undefined"
   && ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
