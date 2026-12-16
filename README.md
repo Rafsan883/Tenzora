@@ -2,286 +2,180 @@
   <img src="public/logo.png" alt="TenZora Logo" width="200" />
 </p>
 
-# <p align="center">🎌 TenZora - The Next-Gen Anime Experience 🎌</p>
+# <p align="center">🎌 TenZora — The Next-Gen Anime Experience 🎌</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react" alt="React 19" />
-  <img src="https://img.shields.io/badge/Python-3.10-green?style=for-the-badge&logo=python" alt="Python 3.10" />
-  <img src="https://img.shields.io/badge/Flask-Framework-black?style=for-the-badge&logo=flask" alt="Flask" />
-  <img src="https://img.shields.io/badge/Vercel-Deployment-white?style=for-the-badge&logo=vercel" alt="Vercel" />
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite" alt="Vite" />
+  <img src="https://img.shields.io/badge/Cloudflare-Pages%20%2B%20Workers-F38020?style=for-the-badge&logo=cloudflare" alt="Cloudflare" />
+  <img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb" alt="MongoDB" />
+  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=node.js" alt="Node.js" />
+</p>
+
+<p align="center">
+  <strong>Live:</strong> <a href="https://tenzora.pages.dev">tenzora.pages.dev</a>
 </p>
 
 > [!CAUTION]
-> **Self-hosting this application is strictly limited to personal use only.** Commercial utilization is prohibited, and the inclusion of advertisements on your self-hosted website may lead to serious consequences, including potential site takedown measures. Ensure compliance to avoid any legal or operational issues.
-
----
-
-## 📸 Interface Preview
-
-<p align="center">
-  
-  <br>
-
-</p>
-
-<p align="center">
-  
-  <br>
-  <i>Advanced Filtering & Discovery System</i>
-</p>
+> **Self-hosting this application is strictly limited to personal use only.** Commercial utilization is prohibited, and the inclusion of advertisements on a self-hosted copy may lead to serious consequences, including potential site takedown measures.
 
 ---
 
 ## 🌌 Overview
 
-For the repaired multi-service setup, see [Local preview and checks](docs/LOCAL_PREVIEW.md) and [Repair verification](docs/REPAIR_STATUS.md), including tested behavior and external-service limitations.
+**TenZora** is a fast, premium anime discovery and watching platform built with React 19 + Vite on Cloudflare Pages, with backend services running on Cloudflare Workers and user data in MongoDB Atlas. It combines AniList metadata, TMDB artwork, a server-rendered SEO catalog in Cloudflare D1, real-time community features, AI recommendations, and a gamified Mana/rank system — all designed to run on free tiers without sacrificing speed or reliability.
 
-**TenZora** is a high-performance, premium anime streaming platform built for speed, aesthetics, and reliability. It bridges the gap between multiple metadata providers (AniList, MAL, Kitsu) and high-quality streaming sources to deliver a seamless, ad-free watching experience.
-
-Unlike traditional platforms, TenZora features a **Hybrid Resilience Engine**—ensuring the platform remains functional even during major third-party API outages.
+Recent development (December 2026) moved the whole stack from Render/Vercel-era hosting to Cloudflare, rebuilt account security with email verification, added a full Mana economy, redesigned the profile/public-profile experience, and made SEO fully automatic.
 
 ---
 
-## 🏗️ Architectural Blueprint
+## ✨ Features
 
-The system is split into three core layers designed for maximum scalability and zero downtime.
+### 🎬 Discovery & Watching
+- Dynamic home page: hero carousel, trending, Top Airing / Upcoming, Top Movies, New Releases, Most Viewed (Day / Week / Month), Just Completed, and a personalised **For You** row
+- Per-anime faded banner artwork on home list rows (each row shows that anime's own banner)
+- **Browse** with universal search and filters: Types, 41 Genres (include/exclude), Status, Season, Year, Country, Language (Sub/Dub), Exclude-my-list, 18+ toggle — with glassmorphism dropdown panels
+- Anime details with TMDB hero backdrop/logo (animation-verified matching, so live-action adaptations never leak in), episode lists, characters, staff, relations, recommendations, and next-episode countdown timer
+- Native HLS player with intro/outro skip, subtitle tracks, resume playback, and server selection (Classic Servers + named Nakama server slots)
+- **Watch Together** rooms with host-synced playback, member auto-follow of host server/language, and room chat
+- Continue Watching + Watch History with exact episode and minute reached, saved server-side for logged-in users
+
+### 🤖 AI
+- **AI Chat** with multi-provider fallback chain (Groq → Gemini → Cloudflare Workers AI → rule-based), short replies, and anime cards for any title/genre/mood request
+- **For You** recommendations generated from the SEO catalog — zero AI cost, always fresh
+
+### 👤 Accounts & Profiles
+- Email/password signup with **mandatory email verification** (hashed single-use tokens, 24h expiry, resend cooldown, anti-enumeration), strong-password enforcement, and duplicate email/username protection
+- **Google sign-in** (OAuth + One Tap prompt for new visitors) and Cloudflare Turnstile bot protection
+- Full account area with side-scrolling tabs: Profile, Continue Watching, Bookmarks, Notifications, Stats, Import/Export, Settings
+- Avatar + animated frame pickers, AniList/Discord connect, title-language (EN/JP) and autoplay preferences
+- **Public profile** (`/user/<id>`): banner, Copy profile URL, Overview / Anime List / Activity tabs, Watching Statistics (total anime, episodes, days watched, mean score), **Genre Breakdown** (top genres ranked from your real list) and **Watchlist Distribution** — all computed from real user data
+- Import/Export for MAL XML, AniList, and TenZora JSON backup
+
+### 🔮 Mana & Ranks
+- Server-side Mana economy stored on the account in MongoDB — the same balance on every device, never device-local
+- Earn Mana by watching (+2 per genuine 10 minutes, capped per episode/day), commenting (+5, daily cap), and daily login (+20 + streak bonus)
+- Atomic balance updates with an idempotency ledger, so retries, seeks, replays, or two devices can never double-award or lose Mana; legacy accounts start safely at 0
+- Six ranks: **Newbie → Side Character (1,000) → Casual Watcher (20,000) → Seasonal Viewer (50,000) → Certified Weeb (100,000) → Ascended Weeb (500,000)**, shown as a ladder + progress line on public and private profiles, with a "Mana & Ranks" modal and an earn-instructions popup
+
+### 💬 Community & Real-Time
+- Episode comments with replies, votes, and realtime delivery
+- Live Chat and Community posts
+- Real-time online-users counter (admin-visible by default, configurable)
+- Notifications for follows, replies, and releases
+
+### 🔍 SEO (Fully Automatic)
+- Server-rendered pages for anime, episodes, characters, genres, studios, seasons, and hubs
+- Cloudflare D1 catalog (9,000+ anime, 120,000+ episodes, 42,000+ characters) synced automatically: airing data every 3 hours, daily discovery, weekly reconcile, daily sitemap precompute
+- Self-updating sitemap (150,000+ URLs), correct 404 + noindex for fake slugs, indexable hub pages, canonical/robots handling
+
+### 🎨 UI
+- Dark, glassmorphism design with a semi-transparent blurred floating navbar, sticky home sidebar, redesigned menu/genre drawer with genre search, and mobile-first layouts tuned for phones (412px) and desktop
+- Maximum-quality artwork: TMDB original backdrops, responsive srcsets, AniList extraLarge covers, lazy loading
+
+---
+
+## 🏗️ Architecture
 
 ```text
 tenzora/
-├── online-server/              # 🟢 Socket.IO Server (Online Users Count)
-│   ├── server.js               # Main Socket server
-│   └── package.json            # Dependencies
-├── api/                        # 🚀 Unified Backend (Python & Node.js)
-│   ├── index.py                # 🐍 Python API (Jikan/AniList Proxy)
-│   ├── user.js                 # 🟢 Node.js Auth & Watchlist Gateway
-│   ├── comments.json           # 💬 Local Database (Comments)
-│   └── stream_cache.json       # ⚡ Scraper Performance Cache
-├── src/                        # ⚛️ Frontend (React 19 + Vite)
-│   ├── pages/                  # 🖼️ Application Views (Pages)
-│   │   ├── AnimeDetails.jsx    # Anime Info & Metadata
-│   │   ├── Browse.jsx          # Advanced Filtering & Discovery
-│   │   ├── Watch.jsx           # Core Streaming Experience
-│   │   ├── Home.jsx            # Dynamic Hero & Trending Rails
-│   │   ├── Profile.jsx         # User Dashboard
-│   │   ├── Watchlist.jsx       # Personal List Management
-│   │   ├── Schedule.jsx        # Airing Timetable
-│   │   ├── Character.jsx       # Character Specific Info
-│   │   ├── Staff.jsx           # Production Staff Info
-│   │   ├── Notifications.jsx   # User Alerts & Updates
-│   │   ├── ContinueWatching.jsx# Progress Tracking View
-│   │   ├── ImportExport.jsx    # AniList/MAL Data Portability
-│   │   ├── Settings.jsx        # App Preferences
-│   │   ├── Portal.jsx          # User Entry Point (Login/Signup)
-│   │   ├── ForgotPassword.jsx  # Account Recovery Initiation
-│   │   ├── ResetPassword.jsx   # Secure Password Update
-│   │   ├── DMCA.jsx            # Legal Information
-│   │   └── TermsOfService.jsx  # Terms & Conditions
-│   ├── components/             # 🧱 UI Building Blocks
-│   │   ├── layout/             # Navbar, Footer, Sidebar
-│   │   ├── common/             # AnimeCard, VideoPlayer, Pagination, OnlineUsers
-│   │   ├── auth/               # Login & Registration Components
-│   │   ├── home/               # Featured Content & Carousels
-│   │   └── user/               # Profile & List Components
-│   ├── services/               # 📡 API Connectors (api.js, auth.js)
-│   ├── hooks/                  # 🪝 Custom Logic & State Hooks
-│   └── context/                # 🌐 Global Auth & UI State
-├── public/                     # 📂 Static Assets (Icons, Logos)
-├── vercel.json                 # 🌍 Serverless Deployment Logic
-├── vite.config.js              # ⚡ Fast Build & Proxy Setup
-├── requirements.txt            # 🐍 Python Dependencies
-└── .env.example                # 🔒 Setup Template
+├── src/                        # ⚛️ Frontend (React 19 + Vite + Tailwind CSS 4)
+│   ├── pages/                  # Home, Browse, Watch, AnimeDetails, Profile,
+│   │                           # PublicProfile, Schedule, Community, LiveChat, …
+│   ├── components/             # Navbar, account shell/sidebar, Mana section,
+│   │                           # cards, player, popups, …
+│   ├── services/               # API clients (catalog, auth, TMDB matching, …)
+│   ├── store/                  # Auth/session state
+│   └── constants/              # Genres (41), ranks, …
+├── functions/                  # ☁️ Cloudflare Pages Functions (SEO rendering,
+│                               #    sitemaps, hubs, catalog APIs, AI endpoints)
+├── backend-cf/                 # ☁️ Main backend on Cloudflare Workers
+│                               #    (Express in a Durable Object, MongoDB data,
+│                               #     auth, watchlist, progress, Mana, community)
+├── comment-service/            # 💬 Realtime episode comments (Socket.IO)
+├── watch2gether-service/       # 🎬 Watch Together rooms
+├── chat-service/               # 💬 Live chat
+├── online-server/              # 🟢 Online-users presence
+├── scripts/                    # Catalog population, SEO verification, dev runner
+├── test/                       # Node test suites (unit + smoke)
+├── public/                     # Static assets (logo, icons)
+├── vite.config.js              # Build & dev proxy
+└── package.json                # Scripts & dependencies
 ```
 
----
-
-## 🌟 Premium Features
-
-### 🛡️ Hybrid Resilience Engine
-- **Intelligent Fallback:** Automatically switches to **Jikan (MAL)** if AniList goes down.
-- **Dynamic Normalization:** Jikan data is transformed on-the-fly to match the AniList schema, preventing UI breaks.
-- **Broadcast Timing:** Live-synced broadcast schedules displayed directly in the Watch page.
-
-### 🎬 Elite Streaming Experience
-- **Multi-Server Resolution:** Seamlessly switches between high-quality streaming providers.
-- **Smart Metadata:** Episode thumbnails and descriptions are intelligently pulled from Kitsu/MAL for a "Netflix-style" browse experience.
-- **Native HLS Player:** High-performance playback with Auto-Skip (Intro/Outro) support.
-
-### 🔐 Advanced Security & Recovery
-- **Token-Based Recovery:** Secure "Forgot Password" flow with high-entropy, hashed reset tokens.
-- **Gmail SMTP Integration:** Professional, dark-themed HTML email templates for account recovery.
-- **Real-time Verification:** Mandatory current password check and real-time strength indicators.
-- **Cloudflare Turnstile:** Bot protection integrated into the login/registration process.
-
----
-
-## 📡 API Reference & Proxy Logic
-
-### 🐍 Python Scraper API (`/api/index.py`)
-
-#### 🚀 Example Discovery Flow
-| Order | Action | Endpoint | Purpose |
-| :--- | :--- | :--- | :--- |
-| **0** | **Proxy** | `POST /api/anilist/proxy` | GraphQL Proxy with **Jikan Fallback**. |
-| **1** | **Jikan** | `GET /api/jikan/proxy?path=...` | Direct REST proxy for Jikan v4 API. |
-| **2** | **Mapping** | `GET /api/malsync/<mal_id>` | MAL to AniList/Streaming mapping. |
-
-
-#### 💬 Community & Comments
-| Action | Endpoint | Purpose |
-| :--- | :--- | :--- |
-| **Get** | `GET /api/comments?animeId=...` | Retrieve episode discussion threads. |
-| **Post** | `POST /api/comments` | Post a new community comment. |
-| **Vote** | `POST /api/comments/vote` | Upvote or Downvote a comment. |
-
-### 🟢 Node.js User API (`/api/user.js`)
-| Action | Endpoint | Purpose |
-| :--- | :--- | :--- |
-| **Register** | `POST /api/auth/register` | Secure user registration. |
-| **Login** | `POST /api/auth/login` | JWT-based user authentication. |
-| **List** | `GET /api/user/watchlist` | Manage personal anime collections. |
-
----
-
-## 📂 Database Schema (MongoDB)
-
-Our data model is designed for high-concurrency and fast lookups:
-
-- **Users:** Stores hashed passwords, profile settings, and account metadata.
-- **Watchlist:** Tracks anime status (`Watching`, `Planned`, `Dropped`) and current progress.
-- **Comments:** A nested system for episode-specific discussions and community engagement.
-
----
-
-## 🛠️ Detailed Setup Guide
-
-### 1. Prerequisite Environment
-Ensure you have the following installed:
-- **Node.js 20+**
-- **Python 3.10+**
-- **MongoDB Atlas Account**
-
-### 2. Configuration
-Copy the template and fill in your secrets:
-```bash
-cp .env.example .env
-```
-Key variables to set:
-- `MONGO_URI`: Your MongoDB connection string.
-- `JWT_SECRET`: A long random string for auth security.
-- `RESEND_API_KEY`: Your Resend API key, stored only on the backend.
-- `RESEND_FROM`: A verified Resend sender, for example `TenZora <noreply@yourdomain.com>`.
-- `EMAIL_FROM`: Optional fallback sender if `RESEND_FROM` is not set.
-- `FRONTEND_URL`: Your frontend domain (e.g., `http://localhost:5173` or `https://tenzora.top`).
-
-Email delivery uses the Resend HTTPS API, so it works on Render Free without SMTP ports. The sender domain or address must be verified in Resend.
-
-### 3. Frontend Installation (Root Directory)
-```bash
-# Run this in the project root to install frontend dependencies
-npm install
-npm run dev
-```
-
-### 4. Backend Proxy & Scraper (Python)
-```bash
-# Install Python dependencies and start the scraper
-pip install -r requirements.txt
-python api/index.py
-```
-
-### 5. Authentication Server (API Directory)
-```bash
-# IMPORTANT: You MUST also install dependencies in the api folder
-cd api
-npm install
-npm run dev  # Starts the auth gateway on port 5001
-```
-
----
-
-## 🛡️ Security & Performance
-To ensure a premium and safe experience, TenZora implements:
-- **Rate Limiting:** Prevents API abuse and brute-force attacks via `express-rate-limit`.
-- **Security Headers:** Uses `helmet` to protect against common web vulnerabilities.
-- **JWT Authentication:** Secure stateless session management for user data.
-- **HLS Optimization:** Adaptive bitrate streaming for smooth playback on any network.
-- **Scraper Caching:** Reduces external API calls by caching stream results in `stream_cache.json`.
-
----
-
-## 📜 Development Scripts
-| Command | Description |
+### Hosting layout
+| Layer | Where it runs |
 | :--- | :--- |
-| `npm run dev` | Starts the Vite development server for the frontend. |
-| `npm run dev:backend` | Starts the backend core server. |
-| `npm run dev:online` | Starts the Socket.IO server for online users count. |
-| `npm run dev:all` | Starts all servers (frontend, backend, online users) at once. |
-| `npm run build` | Compiles the frontend for production deployment. |
-| `npm run lint` | Runs ESLint to check for code quality and style issues. |
-| `npm run preview` | Previews the production build locally. |
+| Frontend + SEO rendering | Cloudflare Pages (`tenzora.pages.dev`) |
+| Main backend API | Cloudflare Worker (`tenzora-backend`, Durable Object) |
+| Comments / Watch Together / Online | Cloudflare Workers |
+| SEO catalog | Cloudflare D1 (`tenzora-seo`) + KV sitemap cache |
+| User data (accounts, watchlist, progress, Mana) | MongoDB Atlas |
+| Metadata / artwork | AniList GraphQL, TMDB, Jikan fallback |
 
-## 🟢 Online Users Server
+Render is kept only as a cold backup; no live traffic runs there.
 
-This is a separate Socket.IO server that tracks real-time online users (registered and guests).
+---
 
-**Setup:**
+## 🛠️ Local Development
+
+### Prerequisites
+- **Node.js 20.19+**
+- A MongoDB Atlas cluster (for backend data)
+- API keys as needed: AniList/TMDB (frontend), Resend (verification email), Google OAuth, Cloudflare Turnstile
+
+### Setup
 ```bash
-cd online-server
+git clone https://github.com/Rafsan883/Tenzora.git
+cd Tenzora
 npm install
-npm run dev  # Runs on port 7861 by default
+cp .env.example .env   # fill in your own values — never commit .env
 ```
 
-**Environment Variables:**
-- `PORT`: Override the default port (optional, default 7861)
-- `VITE_ONLINE_SERVER_URL`: Set this in your main .env file to point to your online server (e.g., http://localhost:7861)
+### Run
+```bash
+npm run dev            # Frontend only (Vite, http://localhost:5173)
+npm run dev:backend    # Backend core
+npm run dev:comment    # Realtime comments
+npm run dev:wt         # Watch Together
+npm run dev:chat       # Live chat
+npm run dev:online     # Online-users server
+npm run dev:all        # Everything at once
+```
+
+### Test & build
+```bash
+npm test               # Unit tests
+npm run build          # Production build
+npm run lint           # ESLint
+npm run verify:seo     # SEO deployment checks
+```
+
+> **Workflow note:** visual changes are previewed and verified on localhost (desktop + 412px mobile) before anything is pushed to `main`. Production deploys automatically from `main` via Cloudflare Pages.
 
 ---
 
-## 🗺️ Future Roadmap
-- [✓] **Sync with MAL/AniList:** Bi-directional sync for watchlist data.
-- [ ] **PWA Support:** Install TenZora as a native app on mobile and desktop.
-- [ ] **Advanced Player Skins:** Customizable themes for the streaming player.
-- [✓] **Community Forums:** Dedicated space for anime discussions.
-- [✓] **Recommendation AI:** Personalized suggestions based on watch history.
-- [ ] **Social Features:** Friend lists and activity feeds.
+## 🔐 Security Notes
+- Passwords are hashed; verification/reset tokens are stored only as SHA-256 hashes and are single-use
+- Email verification is required before a password account becomes active; unverified accounts cannot log in
+- Legacy/Google accounts are never deleted by cleanup jobs; account migrations are backup-first and tested against pre-feature accounts
+- Rate limiting, security headers, JWT auth, and Turnstile on auth endpoints
+- Secrets live only in Cloudflare/Render environment settings — never in this repository
 
 ---
 
-## 💡 Pro Tips for Developers
-- **Environment Security:** Never commit your `.env` file to a public repository. Use the included `.env.example` as a template for other contributors.
-- **Scraper Health:** If you notice slow loading times, check the `stream_cache.json` file. It helps reduce redundant API calls but can be cleared if data becomes stale.
-- **Rate Limit Management:** When using the Jikan fallback, avoid making more than 3 requests per second to stay within their free-tier limits.
-- **HLS Stability:** For the best streaming performance, ensure your server supports `CORS` and use `hls.js` compatible browsers (Chrome, Edge, Safari).
-- **Vercel Deployment:** If deploying to Vercel, make sure to configure the `vercel.json` properly to handle both Python and Node.js runtimes.
+## 🗺️ Roadmap
+- [x] AniList/MAL import & export
+- [x] AI recommendations & AI chat
+- [x] Community, live chat & Watch Together
+- [x] Email verification + Google sign-in
+- [x] Mana & ranks economy
+- [x] Fully automatic SEO catalog & sitemap
+- [ ] PWA install support
+- [ ] Licensed self-hosted streaming (R2 + adaptive HLS) for owned/licensed content
+- [ ] Custom domain cutover
 
 ---
 
-## 🔧 Troubleshooting
-| Issue | Solution |
-| :--- | :--- |
-| **"Anime Not Found"** | Check if your Python proxy is running on port 5000. |
-| **Login Fails** | Ensure your `MONGO_URI` is correct and IP access is enabled in Atlas. |
-| **Video Not Playing** | Try switching servers (S1/S2) or check your internet connection. |
-| **Rate Limits** | If Jikan fallback triggers too often, you may hit Jikan's 429 limit. |
-
----
-
-## ⚖️ Legal & DMCA
-TenZora is a metadata aggregator and does not host any video files on its servers. All content is pulled from publicly available third-party providers. For removal requests, please refer to the DMCA page. This project is for educational purposes only.
-
----
-
-## 📜 License
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE.md) file for more details.
-
----
-
-## 👥 Contribution
-We welcome contributions! Please fork the repo, create a feature branch, and submit a PR. For major changes, please open an issue first.
-
----
-
-<p align="center">
-  Developed with ❤️ for the Anime Community.<br>
-  <i>For educational purposes only. Built by the TenZora Team.</i>
-</p>
+## 📜 License / Use
+Personal project. Self-hosting is for personal use only (see the caution at the top). Anime metadata and artwork belong to their respective owners (AniList, TMDB, and the original studios/publishers).
