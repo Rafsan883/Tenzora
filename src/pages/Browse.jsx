@@ -22,7 +22,18 @@ export default function Browse() {
   const { globalWatchlist } = useAuth();
   const { list } = useUserList();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [openDropdown, setOpenDropdown] = useState(null);
+  const [openDropdown, setOpenDropdown] = useState(null); // data-browse-live-fix
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onDown = (e) => { if (!e.target.closest('[data-browse-filter]')) setOpenDropdown(null); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [openDropdown]);
+  const isTypeSelected = (v) => v === "" ? filters.formats.length === 0 : filters.formats.includes(v);
+  const handleTypeClick = (v) => {
+    if (v === "") setSearchParams(prev => { const n = new URLSearchParams(prev); n.delete("format"); n.set("page", "1"); return n; });
+    else toggleFilter('format', v);
+  };
   const [isLoaded, setIsLoaded] = useState(false);
 
   const displayGenres = ALL_GENRES;
@@ -239,7 +250,7 @@ export default function Browse() {
         {/* Filters Interface */}
         <div className="mb-6">
           <div className="hidden flex-col gap-6 font-sans md:flex">
-            <div className="relative z-40 flex h-[88px] overflow-visible rounded-[22px] border border-white/[0.1] bg-black/60 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.3)]">
+            <div data-browse-filter className="relative z-40 flex h-[88px] overflow-visible rounded-[22px] border border-white/[0.1] bg-black/60 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.3)]">
               <div className="relative flex flex-[2.5] items-center rounded-[16px] border border-white/[0.08] bg-[#0a0d12]">
                 <Search className="absolute left-4 w-4 h-4 text-textMuted" />
                 <input
@@ -257,12 +268,12 @@ export default function Browse() {
               </div>
 
               {[
-                { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
+                { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.all'), value: "" }, { label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
                 { label: t('browse.genres'), key: "genre", options: displayGenres },
                 { label: t('browse.status'), key: "status", options: [{ label: t('browse.statusOptions.any'), value: "" }, { label: t('browse.statusOptions.releasing'), value: "RELEASING" }, { label: t('browse.statusOptions.finished'), value: "FINISHED" }, { label: t('browse.statusOptions.upcoming'), value: "NOT_YET_RELEASED" }] },
                 { label: t('browse.advanced'), key: "advanced", active: filters.year || filters.season || filters.rating }
               ].map(dd => (
-                <div key={dd.key} className="group relative flex flex-1 items-center border-r border-white/[0.08]">
+                <div key={dd.key} className={`group ${dd.key === 'genre' ? 'static' : 'relative'} flex flex-1 items-center border-r border-white/[0.08]`}>
                   <button
                     onClick={() => setOpenDropdown(openDropdown === dd.key ? null : dd.key)}
                     className={`flex h-full w-full items-center justify-between px-7 transition-all hover:bg-white/[0.05] ${openDropdown === dd.key ? 'bg-white/[0.08]' : ''}`}
@@ -275,9 +286,9 @@ export default function Browse() {
 
                   {openDropdown === dd.key && (
                     <>
-                      <div className="fixed inset-0 z-90" onClick={() => setOpenDropdown(null)} />
-                      <div className={`absolute top-[calc(100%+8px)] z-100 rounded-[14px] border border-white/15 bg-black/[0.58] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150 ${dd.key === 'genre' ? 'left-1/2 w-[min(1050px,calc(100vw-64px))] -translate-x-1/2' :
-                          dd.key === 'advanced' ? 'right-0 w-[min(560px,calc(100vw-32px))]' : 'left-0 w-[184px]'
+                      
+                      <div className={`absolute top-[calc(100%+8px)] z-100 rounded-[14px] border border-white/15 bg-black/[0.58] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150 ${dd.key === 'genre' ? 'left-1/2 w-[min(1180px,calc(100vw-64px))] max-h-[calc(100vh-230px)] overflow-y-auto -translate-x-1/2' :
+                          dd.key === 'advanced' ? 'right-0 w-[min(560px,calc(100vw-32px))] max-h-[calc(100vh-230px)] overflow-y-auto' : 'left-0 w-[184px]'
                         }`}>
 
                         {(dd.key === 'types' || dd.key === 'status') && (
@@ -287,19 +298,19 @@ export default function Browse() {
                                 key={opt.value}
                                 onClick={() => {
                                   if (dd.key === 'types') {
-                                    toggleFilter('format', opt.value);
+                                    handleTypeClick(opt.value);
                                   } else {
                                     setSingleFilter('status', filters.status === opt.value ? '' : opt.value);
                                   }
                                   setOpenDropdown(null);
                                 }}
-                                className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-3 py-2 text-left text-[15px] leading-5 font-normal tracking-normal transition-all group ${(dd.key === 'types' ? filters.formats.includes(opt.value) : filters.status === opt.value)
+                                className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-3 py-2 text-left text-[15px] leading-5 font-normal tracking-normal transition-all group ${(dd.key === 'types' ? isTypeSelected(opt.value) : filters.status === opt.value)
                                   ? 'border-transparent bg-[#4a42d5] font-bold text-white'
                                   : 'border-transparent text-white/95 hover:bg-white/10'
                                   }`}
                               >
                                 <span>{opt.label}</span>
-                                {(dd.key === 'types' ? filters.formats.includes(opt.value) : filters.status === opt.value) && <Check size={10} />}
+                                {(dd.key === 'types' ? isTypeSelected(opt.value) : filters.status === opt.value) && <Check size={10} />}
                               </button>
                             ))}
                           </div>
@@ -330,7 +341,7 @@ export default function Browse() {
                                 );
                               })}
                             </div>
-                            <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-3 text-[9px]">
+                            <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-white/10 bg-black/50 pt-3 pb-1 text-[9px] backdrop-blur">
                               <button onClick={handleReset} className="px-4 py-1.5 uppercase tracking-widest text-white/20 hover:text-white transition-colors">{t('browse.reset')}</button>
                               <button onClick={() => setOpenDropdown(null)} className="rounded border border-white/15 bg-white/[0.06] px-5 py-1.5 uppercase tracking-[0.2em] text-white transition-all hover:bg-white/10">{t('browse.close')}</button>
                             </div>
@@ -453,7 +464,7 @@ export default function Browse() {
           </div>
 
           <div className="md:hidden flex flex-col gap-3">
-            <div className="relative z-40 space-y-3 rounded-[18px] border border-white/[0.1] bg-black/60 p-3 shadow-2xl">
+            <div data-browse-filter className="relative z-40 space-y-3 rounded-[18px] border border-white/[0.1] bg-black/60 p-3 shadow-2xl">
               <div className="relative flex h-10 items-center rounded-lg border border-white/20 bg-[#0a0d12]">
                 <Search className="absolute left-3 w-4 h-4 text-white/20" />
                 <input
@@ -475,7 +486,7 @@ export default function Browse() {
 
               <div className="relative grid grid-cols-2 gap-2">
                 {[
-                  { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
+                  { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.all'), value: "" }, { label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
                   { label: t('browse.genres'), key: "genre", options: displayGenres },
                   { label: t('browse.status'), key: "status", options: [{ label: t('browse.statusOptions.any'), value: "" }, { label: t('browse.statusOptions.releasing'), value: "RELEASING" }, { label: t('browse.statusOptions.finished'), value: "FINISHED" }, { label: t('browse.statusOptions.upcoming'), value: "NOT_YET_RELEASED" }] },
                   { label: t('browse.advanced'), key: "advanced", active: filters.year || filters.season || filters.rating }
@@ -496,7 +507,7 @@ export default function Browse() {
 
                     {openDropdown === dd.key && (
                       <>
-                        <div className="fixed inset-0 z-90" onClick={() => setOpenDropdown(null)} />
+                        
                         <div
                           className={`absolute left-[-11px] right-[-11px] top-[calc(100%+56px)] z-100 rounded-[14px] border border-white/15 bg-black/[0.58] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150 ${dd.key === "genre"
                               ? "w-auto max-h-[70vh] overflow-y-auto"
@@ -512,20 +523,20 @@ export default function Browse() {
                                   key={opt.value}
                                   onClick={() => {
                                     if (dd.key === "types") {
-                                      toggleFilter("format", opt.value);
+                                      handleTypeClick(opt.value);
                                     } else {
                                       setSingleFilter("status", filters.status === opt.value ? "" : opt.value);
                                     }
                                     setOpenDropdown(null);
                                   }}
-                                  className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-2 py-2 text-left text-[15px] leading-5 transition-all group ${dd.key === "types" ? (filters.formats.includes(opt.value) ? "border-transparent bg-[#4a42d5] font-bold text-white" : "border-transparent text-white/95 hover:bg-white/10")
+                                  className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-2 py-2 text-left text-[15px] leading-5 transition-all group ${dd.key === "types" ? (isTypeSelected(opt.value) ? "border-transparent bg-[#4a42d5] font-bold text-white" : "border-transparent text-white/95 hover:bg-white/10")
                                       : filters.status === opt.value
                                         ? "border-transparent bg-[#4a42d5] font-bold text-white"
                                         : "border-transparent text-white/95 hover:bg-white/10"
                                     }`}
                                 >
                                   <span>{opt.label}</span>
-                                  {(dd.key === "types" ? filters.formats.includes(opt.value) : filters.status === opt.value) && <Check size={10} />}
+                                  {(dd.key === "types" ? isTypeSelected(opt.value) : filters.status === opt.value) && <Check size={10} />}
                                 </button>
                               ))}
                             </div>
@@ -556,7 +567,7 @@ export default function Browse() {
                                   );
                                 })}
                               </div>
-                               <div className="mt-2 flex items-center justify-end gap-2 border-t border-white/10 pt-3 text-[9px]">
+                               <div className="sticky bottom-0 mt-2 flex items-center justify-end gap-2 border-t border-white/10 bg-black/50 pt-3 pb-1 text-[9px] backdrop-blur">
                                 <button
                                   onClick={handleReset}
                                   className="px-4 py-1.5 uppercase tracking-widest text-textMuted hover:text-white transition-colors font-bold"

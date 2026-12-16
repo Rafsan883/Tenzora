@@ -87,6 +87,7 @@
     "degradedDesc": "AniList is currently experiencing high load and has temporarily disabled text search. We're showing you results from MyAnimeList (Jikan) as a fallback. Results might be slightly different than usual.",
     "clearFilters": "Clear all filters",
     "typesOptions": {
+      "all": "All Types",
       "tv": "TV",
       "movie": "Movie",
       "ova": "OVA",
