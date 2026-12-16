@@ -22,18 +22,16 @@ export default function Browse() {
   const { globalWatchlist } = useAuth();
   const { list } = useUserList();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [openDropdown, setOpenDropdown] = useState(null); // data-browse-live-fix
+  const [openDropdown, setOpenDropdown] = useState(null);
+
   useEffect(() => {
     if (!openDropdown) return;
-    const onDown = (e) => { if (!e.target.closest('[data-browse-filter]')) setOpenDropdown(null); };
+    const onDown = (e) => {
+      if (!e.target.closest('[data-browse-filter]')) setOpenDropdown(null);
+    };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [openDropdown]);
-  const isTypeSelected = (v) => v === "" ? filters.formats.length === 0 : filters.formats.includes(v);
-  const handleTypeClick = (v) => {
-    if (v === "") setSearchParams(prev => { const n = new URLSearchParams(prev); n.delete("format"); n.set("page", "1"); return n; });
-    else toggleFilter('format', v);
-  };
   const [isLoaded, setIsLoaded] = useState(false);
 
   const displayGenres = ALL_GENRES;
@@ -226,6 +224,275 @@ export default function Browse() {
     setSingleFilter("sort", nextSort);
   };
 
+  const dropdownConfigs = [
+    {
+      label: t('browse.types'),
+      key: "types",
+      active: filters.formats.length > 0,
+      options: [
+        { label: t('browse.typesOptions.tv'), value: "TV" },
+        { label: t('browse.typesOptions.movie'), value: "MOVIE" },
+        { label: t('browse.typesOptions.ova'), value: "OVA" },
+        { label: t('browse.typesOptions.ona'), value: "ONA" },
+        { label: t('browse.typesOptions.special'), value: "SPECIAL" },
+      ],
+    },
+    {
+      label: t('browse.genres'),
+      key: "genre",
+      active: filters.include.length > 0 || filters.exclude.length > 0,
+      options: displayGenres,
+    },
+    {
+      label: t('browse.status'),
+      key: "status",
+      active: Boolean(filters.status),
+      options: [
+        { label: t('browse.statusOptions.any'), value: "" },
+        { label: t('browse.statusOptions.releasing'), value: "RELEASING" },
+        { label: t('browse.statusOptions.finished'), value: "FINISHED" },
+        { label: t('browse.statusOptions.upcoming'), value: "NOT_YET_RELEASED" },
+      ],
+    },
+    {
+      label: t('browse.advanced'),
+      key: "advanced",
+      active: Boolean(filters.year || filters.season || filters.rating || filters.country.length || filters.language.length || filters.excludeMyList || filters.isAdult),
+    },
+  ];
+
+  // Shared panel body so desktop and mobile stay visually identical and never drift.
+  const renderDropdownContent = (dd, { isMobile = false } = {}) => {
+    if (dd.key === "types" || dd.key === "status") {
+      return (
+        <div className="flex flex-col gap-1">
+          {dd.options.map(opt => {
+            const isSelected = dd.key === "types"
+              ? filters.formats.includes(opt.value)
+              : filters.status === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  if (dd.key === "types") {
+                    toggleFilter("format", opt.value);
+                  } else {
+                    setSingleFilter("status", filters.status === opt.value ? "" : opt.value);
+                  }
+                  setOpenDropdown(null);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-[14px] leading-5 transition-all ${
+                  isSelected
+                    ? "border-white/[0.1] bg-white/[0.1] font-semibold text-white"
+                    : "border-transparent font-medium text-white/70 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <span>{opt.label}</span>
+                {isSelected && <Check size={14} className="text-white shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    if (dd.key === "genre") {
+      return (
+        <div className="space-y-3 p-1">
+          <div className={isMobile ? "grid grid-cols-3 gap-2" : "grid grid-cols-5 gap-2"}>
+            {dd.options.map(opt => {
+              const isIncluded = filters.include.includes(opt);
+              const isExcluded = filters.exclude.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => toggleGenre(opt)}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-[13px] leading-5 transition-all ${
+                    isIncluded
+                      ? "border-white/25 bg-white/[0.14] font-semibold text-white"
+                      : isExcluded
+                        ? "border-red-500/35 bg-red-500/15 font-medium text-red-300"
+                        : "border-white/[0.06] bg-white/[0.025] font-medium text-white/75 hover:border-white/15 hover:bg-white/[0.07] hover:text-white"
+                  }`}
+                >
+                  <span className={`truncate ${isExcluded ? "line-through decoration-red-400" : ""}`}>{opt}</span>
+                  {isIncluded && <Check size={12} className="text-white shrink-0 ml-1.5" />}
+                  {isExcluded && <X size={12} className="text-red-400 shrink-0 ml-1.5" />}
+                </button>
+              );
+            })}
+          </div>
+          <div className={`flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3 ${isMobile ? "sticky bottom-0 -mx-1 bg-[rgba(13,14,17,0.94)] px-2 pb-1 backdrop-blur-md" : ""}`}>
+            <span className="text-[12px] text-white/40">Click to include, click again to exclude</span>
+            <div className="ml-auto flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45 hover:text-white transition-colors"
+              >
+                {t('browse.reset')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenDropdown(null)}
+                className="rounded-full border border-white/15 bg-white/[0.08] px-5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white transition-all hover:bg-white/[0.15]"
+              >
+                {t('browse.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (dd.key === "advanced") {
+      return (
+        <div className="w-full space-y-4 p-1.5">
+          <div className="grid grid-cols-2 gap-3">
+            {["season", "year"].map(key => (
+              <div key={key}>
+                <label className="mb-1.5 block px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
+                  {key}
+                </label>
+                <div className="relative">
+                  <select
+                    value={filters[key]}
+                    onChange={(e) => setSingleFilter(key, e.target.value)}
+                    className="h-10 w-full cursor-pointer appearance-none rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 pr-8 text-[13px] font-medium text-white outline-none transition-all hover:bg-white/[0.08]"
+                  >
+                    <option value="" className="bg-[#0d0e11]">
+                      {key === "season" ? t('browse.advancedOptions.season') : t('browse.advancedOptions.year')}
+                    </option>
+                    {key === "season"
+                      ? ["WINTER", "SPRING", "SUMMER", "FALL"].map(s => (
+                          <option key={s} value={s} className="bg-[#0d0e11]">{s}</option>
+                        ))
+                      : Array.from({ length: 45 }, (_, i) => 2026 - i).map(y => (
+                          <option key={y} value={y} className="bg-[#0d0e11]">{y}</option>
+                        ))}
+                  </select>
+                  <ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/45" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pb-1">
+            <div className="space-y-2">
+              <label className="block px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
+                {t('browse.country')}
+              </label>
+              <div className="space-y-2 px-1">
+                {[
+                  { label: t('browse.countryOptions.china'), v: "CN" },
+                  { label: t('browse.countryOptions.japan'), v: "JP" },
+                ].map(c => {
+                  const checked = filters.country.includes(c.v);
+                  return (
+                    <button
+                      key={c.v}
+                      type="button"
+                      onClick={() => toggleFilter("country", c.v)}
+                      className="group flex w-full items-center gap-2.5 py-0.5 text-left"
+                    >
+                      <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${checked ? "border-white bg-white/[0.2] text-white" : "border-white/25 bg-transparent group-hover:border-white/50"}`}>
+                        {checked && <Check size={10} strokeWidth={3} />}
+                      </div>
+                      <span className={`text-[13px] font-medium transition-colors ${checked ? "text-white" : "text-white/70 group-hover:text-white"}`}>
+                        {c.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
+                {t('browse.language')}
+              </label>
+              <div className="space-y-2 px-1">
+                {[
+                  { label: t('browse.languageOptions.sub'), v: "SUB" },
+                  { label: t('browse.languageOptions.dub'), v: "DUB" },
+                ].map(l => {
+                  const checked = filters.language.includes(l.v);
+                  return (
+                    <button
+                      key={l.v}
+                      type="button"
+                      onClick={() => toggleFilter("language", l.v)}
+                      className="group flex w-full items-center gap-2.5 py-0.5 text-left"
+                    >
+                      <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${checked ? "border-white bg-white/[0.2] text-white" : "border-white/25 bg-transparent group-hover:border-white/50"}`}>
+                        {checked && <Check size={10} strokeWidth={3} />}
+                      </div>
+                      <span className={`text-[13px] font-medium transition-colors ${checked ? "text-white" : "text-white/70 group-hover:text-white"}`}>
+                        {l.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+            <div className="flex items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => setSingleFilter("onList", filters.excludeMyList ? "" : "false")}
+                className="group flex items-center gap-2 py-0.5 text-left"
+              >
+                <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${filters.excludeMyList ? "border-white bg-white/[0.2] text-white" : "border-white/25 bg-transparent group-hover:border-white/50"}`}>
+                  {filters.excludeMyList && <Check size={10} strokeWidth={3} />}
+                </div>
+                <span className={`text-[12px] font-medium transition-colors ${filters.excludeMyList ? "text-white" : "text-white/70 group-hover:text-white"}`}>
+                  {t('browse.excludeList')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-browse-glass-18plus
+                onClick={() => setSingleFilter("isAdult", filters.isAdult ? "" : "true")}
+                className="group flex items-center gap-2 py-0.5 text-left"
+              >
+                <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${filters.isAdult ? "border-[#ff3b3b] bg-[#ff3b3b]/25 text-[#ff3b3b]" : "border-white/25 bg-transparent group-hover:border-white/50"}`}>
+                  {filters.isAdult && <Check size={10} strokeWidth={3} />}
+                </div>
+                <span className={`text-[12px] font-bold tracking-wider transition-colors ${filters.isAdult ? "text-[#ff3b3b]" : "text-white/75 group-hover:text-white"}`}>
+                  18+
+                </span>
+              </button>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/45 hover:text-white transition-colors"
+              >
+                {t('browse.reset')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenDropdown(null)}
+                className="rounded-full border border-white/15 bg-white/[0.08] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white transition-all hover:bg-white/[0.15]"
+              >
+                {t('browse.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <div className="min-h-screen bg-[#03050a] font-sans text-white selection:bg-discord-500/30">
       <Navbar />
@@ -233,7 +500,7 @@ export default function Browse() {
       <main className="container mx-auto max-w-[1720px] px-2 pb-16 pt-16 md:px-4 md:pt-20">
 
         {/* Page Head - Ultra Compact */}
-        <div className="mb-8 flex flex-col items-center justify-between gap-4 font-sans md:flex-row">
+        <div className="mb-6 flex flex-row items-center justify-between gap-4 font-sans">
           <div className="flex items-center gap-4">
             <span className="h-9 w-1 bg-white/75" />
             <h2 className="text-3xl font-light tracking-[-0.04em] text-white/90">{t('browse.title')}</h2>
@@ -250,511 +517,164 @@ export default function Browse() {
         {/* Filters Interface */}
         <div className="mb-6">
           <div className="hidden flex-col gap-6 font-sans md:flex">
-            <div data-browse-filter className="relative z-40 flex h-[88px] overflow-visible rounded-[22px] border border-white/[0.1] bg-black/60 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.3)]">
-              <div className="relative flex flex-[2.5] items-center rounded-[16px] border border-white/[0.08] bg-[#0a0d12]">
-                <Search className="absolute left-4 w-4 h-4 text-textMuted" />
+            <div data-browse-filter className="relative z-40 flex h-[76px] items-center gap-1.5 overflow-visible rounded-[22px] border border-white/[0.1] bg-[#0a0c10]/90 p-2.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+              <div className="relative flex h-[54px] flex-[2.6] items-center rounded-[15px] border border-white/[0.08] bg-[#07090d]">
+                <Search className="ml-4 mr-3 h-4 w-4 shrink-0 text-white/35" />
                 <input
                   type="text"
                   placeholder={t('browse.placeholder')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="h-full w-full bg-transparent pl-12 pr-12 text-[13px] font-bold uppercase tracking-wider text-white outline-none placeholder:text-white/30"
+                  className="h-full w-full bg-transparent pr-10 text-[13px] font-medium tracking-normal text-white outline-none placeholder:text-white/40"
                 />
                 {searchInput && (
-                    <button onClick={() => setSearchInput("")} className="absolute right-4 flex h-6 w-6 items-center justify-center rounded border border-transparent transition-colors hover:border-white/10 hover:bg-white/5">
-                    <X size={12} className="text-textMuted" />
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput("")}
+                    className="absolute right-3 flex h-6 w-6 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <X size={12} />
                   </button>
                 )}
               </div>
 
-              {[
-                { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.all'), value: "" }, { label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
-                { label: t('browse.genres'), key: "genre", options: displayGenres },
-                { label: t('browse.status'), key: "status", options: [{ label: t('browse.statusOptions.any'), value: "" }, { label: t('browse.statusOptions.releasing'), value: "RELEASING" }, { label: t('browse.statusOptions.finished'), value: "FINISHED" }, { label: t('browse.statusOptions.upcoming'), value: "NOT_YET_RELEASED" }] },
-                { label: t('browse.advanced'), key: "advanced", active: filters.year || filters.season || filters.rating }
-              ].map(dd => (
-                <div key={dd.key} className={`group ${dd.key === 'genre' ? 'static' : 'relative'} flex flex-1 items-center border-r border-white/[0.08]`}>
-                  <button
-                    onClick={() => setOpenDropdown(openDropdown === dd.key ? null : dd.key)}
-                    className={`flex h-full w-full items-center justify-between px-7 transition-all hover:bg-white/[0.05] ${openDropdown === dd.key ? 'bg-white/[0.08]' : ''}`}
-                  >
-                    <span className={`text-[11px] font-bold uppercase tracking-[0.18em] transition-colors ${dd.active ? 'text-discord-300' : 'text-white/50'}`}>
-                      {dd.label}
-                    </span>
-                    <ChevronDown size={12} className={`text-white/35 transition-transform duration-300 ${openDropdown === dd.key ? 'rotate-180 text-discord-300' : ''}`} />
-                  </button>
+              {dropdownConfigs.map(dd => {
+                const isOpen = openDropdown === dd.key;
+                return (
+                  <div key={dd.key} className={`${dd.key === "genre" ? "static xl:relative" : "relative"} flex items-center`}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenDropdown(isOpen ? null : dd.key)}
+                      className={`flex h-[48px] items-center justify-center gap-2.5 rounded-2xl border px-4 lg:px-5 transition-all ${
+                        isOpen
+                          ? "border-white/85 bg-white/[0.08] text-white"
+                          : dd.active
+                            ? "border-white/25 bg-white/[0.05] text-white"
+                            : "border-transparent text-white/60 hover:bg-white/[0.05] hover:text-white"
+                      }`}
+                    >
+                      <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.16em]">
+                        {dd.label}
+                      </span>
+                      <ChevronDown size={12} className={`shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180 text-white" : "text-white/40"}`} />
+                    </button>
 
-                  {openDropdown === dd.key && (
-                    <>
-                      
-                      <div className={`absolute top-[calc(100%+8px)] z-100 rounded-[14px] border border-white/15 bg-black/[0.58] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150 ${dd.key === 'genre' ? 'left-1/2 w-[min(1180px,calc(100vw-64px))] max-h-[calc(100vh-230px)] overflow-y-auto -translate-x-1/2' :
-                          dd.key === 'advanced' ? 'right-0 w-[min(560px,calc(100vw-32px))] max-h-[calc(100vh-230px)] overflow-y-auto' : 'left-0 w-[184px]'
-                        }`}>
-
-                        {(dd.key === 'types' || dd.key === 'status') && (
-                          <div className="flex flex-col gap-1">
-                            {dd.options.map(opt => (
-                              <button
-                                key={opt.value}
-                                onClick={() => {
-                                  if (dd.key === 'types') {
-                                    handleTypeClick(opt.value);
-                                  } else {
-                                    setSingleFilter('status', filters.status === opt.value ? '' : opt.value);
-                                  }
-                                  setOpenDropdown(null);
-                                }}
-                                className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-3 py-2 text-left text-[15px] leading-5 font-normal tracking-normal transition-all group ${(dd.key === 'types' ? isTypeSelected(opt.value) : filters.status === opt.value)
-                                  ? 'border-transparent bg-[#4a42d5] font-bold text-white'
-                                  : 'border-transparent text-white/95 hover:bg-white/10'
-                                  }`}
-                              >
-                                <span>{opt.label}</span>
-                                {(dd.key === 'types' ? isTypeSelected(opt.value) : filters.status === opt.value) && <Check size={10} />}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {dd.key === 'genre' && (
-                          <div className="space-y-4 p-1">
-                            <div className="grid grid-cols-5 gap-2">
-                              {dd.options.map(opt => {
-                                const isIncluded = filters.include.includes(opt);
-                                const isExcluded = filters.exclude.includes(opt);
-                                return (
-                                <button
-                                  key={opt}
-                                  onClick={() => toggleGenre(opt)}
-                                  className={`flex items-center justify-between rounded-[3px] border min-h-[35px] px-2 py-2 text-left text-[15px] leading-5 transition-all group ${
-                                    isIncluded
-                                      ? 'border-transparent bg-[#4a42d5] font-bold text-white'
-                                      : isExcluded
-                                        ? 'border-red-500/30 bg-red-500/15 font-medium text-red-300'
-                                        : 'border-transparent text-white/95 hover:bg-white/10'
-                                    }`}
-                                >
-                                  <span className={`truncate ${isExcluded ? 'line-through decoration-red-400' : ''}`}>{opt}</span>
-                                  {isIncluded && <Check size={9} className="text-white shrink-0" />}
-                                  {isExcluded && <X size={9} className="text-red-400 shrink-0" />}
-                                </button>
-                                );
-                              })}
-                            </div>
-                            <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-white/10 bg-black/50 pt-3 pb-1 text-[9px] backdrop-blur">
-                              <button onClick={handleReset} className="px-4 py-1.5 uppercase tracking-widest text-white/20 hover:text-white transition-colors">{t('browse.reset')}</button>
-                              <button onClick={() => setOpenDropdown(null)} className="rounded border border-white/15 bg-white/[0.06] px-5 py-1.5 uppercase tracking-[0.2em] text-white transition-all hover:bg-white/10">{t('browse.close')}</button>
-                            </div>
-                          </div>
-                        )}
-
-                        {dd.key === 'advanced' && (
-                          <div className="w-full space-y-4 p-2">
-                            <div className="flex gap-2">
-                              {['season', 'year'].map(key => (
-                                <div key={key} className="flex-1">
-                                  <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] mb-1 px-1 font-bold">{key}</label>
-                                  <div className="relative">
-                                    <select
-                                      value={filters[key]}
-                                      onChange={(e) => setSingleFilter(key, e.target.value)}
-                                      className="h-9 w-full cursor-pointer appearance-none rounded-md border border-white/20 bg-black/50 px-2 pr-6 text-[15px] text-white outline-none transition-all hover:bg-white/[0.08]"
-                                    >
-                                      <option value="" className="bg-[#0d0d0d]">{key === 'season' ? t('browse.advancedOptions.season') : t('browse.advancedOptions.year')}</option>
-                                      {key === 'season'
-                                        ? ["WINTER", "SPRING", "SUMMER", "FALL"].map(s => <option key={s} value={s} className="bg-[#0d0d0d]">{s}</option>)
-                                        : Array.from({ length: 45 }, (_, i) => 2026 - i).map(y => <option key={y} value={y} className="bg-[#0d0d0d]">{y}</option>)
-                                      }
-                                    </select>
-                                    <ChevronDown size={8} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/20 pointer-events-none" />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3 pb-1">
-                              <div className="space-y-1.5">
-                                <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] px-1 font-bold">{t('browse.country')}</label>
-                                <div className="space-y-1 px-0.5">
-                                  {[{ label: t('browse.countryOptions.china'), v: "CN" }, { label: t('browse.countryOptions.japan'), v: "JP" }].map(c => (
-                                    <button key={c.v} onClick={() => toggleFilter('country', c.v)} className="flex items-center gap-1.5 group w-full py-0.5">
-                                      <div className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.country.includes(c.v) ? 'bg-discord-600 border-discord-600' : 'bg-white/5 border-white/10 group-hover:border-white/20'}`}>
-                                        {filters.country.includes(c.v) && <Check size={7} strokeWidth={4} className="text-white" />}
-                                      </div>
-                                      <span className={`text-[15px] leading-5 transition-colors ${filters.country.includes(c.v) ? 'text-white/90' : 'text-white/85 group-hover:text-white'}`}>{c.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] px-1 font-bold">{t('browse.language')}</label>
-                                <div className="space-y-1 px-0.5">
-                                  {[
-                                    { label: t('browse.languageOptions.sub'), v: "SUB" },
-                                    { label: t('browse.languageOptions.dub'), v: "DUB" }
-                                  ].map(l => (
-                                    <label key={l.v} className="flex items-center gap-2 px-2 py-1.5 hover:bg-white/5 rounded-md cursor-pointer group transition-colors">
-                                      <div
-                                        onClick={() => toggleFilter('language', l.v)}
-                                        className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-all ${filters.language.includes(l.v) ? 'bg-discord-600 border-discord-600' : 'border-white/20 group-hover:border-white/40'
-                                          }`}
-                                      >
-                                        {filters.language.includes(l.v) && <Check size={10} strokeWidth={3} />}
-                                      </div>
-                                      <span className={`text-[15px] leading-5 font-medium transition-colors ${filters.language.includes(l.v) ? 'text-white' : 'text-white/85 group-hover:text-white'
-                                        }`}>
-                                        {l.label}
-                                      </span>
-                                    </label>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="pt-2 border-t border-white/15 flex items-center justify-between">
-                              <div className="flex gap-4">
-                                <button
-                                  onClick={() => setSingleFilter("onList", filters.excludeMyList ? "" : "false")}
-                                  className="flex items-center gap-1.5 group py-1"
-                                >
-                                  <div className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.excludeMyList ? 'bg-discord-600 border-discord-600' : 'bg-white/5 border-white/10 group-hover:border-white/20'}`}>
-                                    {filters.excludeMyList && <Check size={7} strokeWidth={4} className="text-white" />}
-                                  </div>
-                                  <span className={`text-[15px] leading-5 transition-colors ${filters.excludeMyList ? 'text-white/90' : 'text-white/85 group-hover:text-white'}`}>{t('browse.excludeList')}</span>
-                                </button>
-                                <button
-                                  onClick={() => setSingleFilter("isAdult", filters.isAdult ? "" : "true")}
-                                  className="flex items-center gap-1.5 group py-1"
-                                >
-                                  <div className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.isAdult ? 'bg-[#ff3b3b] border-[#ff3b3b]' : 'bg-white/5 border-white/10 group-hover:border-white/20'}`}>
-                                    {filters.isAdult && <Check size={7} strokeWidth={4} className="text-white" />}
-                                  </div>
-                                  <span className={`text-[15px] leading-5 font-bold tracking-widest transition-colors ${filters.isAdult ? 'text-[#ff3b3b]' : 'text-white/85 group-hover:text-white'}`}>18+</span>
-                                </button>
-                              </div>
-                              <div className="flex gap-2">
-                                <button onClick={handleReset} className="text-[9px] uppercase tracking-widest text-white/20 hover:text-white transition-colors">{t('browse.reset')}</button>
-                              <button onClick={() => setOpenDropdown(null)} className="rounded border border-white/15 bg-white/[0.06] px-4 py-1 text-[9px] uppercase tracking-[0.2em] text-white/70 transition-all hover:bg-white/10">{t('browse.close')}</button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                    {isOpen && (
+                      <div
+                        className={`absolute top-[calc(100%+12px)] z-100 rounded-[24px] border border-white/[0.12] bg-[rgba(13,14,17,0.85)] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-[20px] backdrop-saturate-150 ${
+                          dd.key === "genre"
+                            ? "left-1/2 -translate-x-1/2 w-[min(780px,calc(100vw-32px))] max-h-[calc(100vh-190px)] overflow-y-auto"
+                            : dd.key === "advanced"
+                              ? "right-0 w-[min(460px,calc(100vw-32px))] max-h-[calc(100vh-190px)] overflow-y-auto"
+                              : "left-0 w-[260px]"
+                        }`}
+                      >
+                        {renderDropdownContent(dd)}
                       </div>
-                    </>
-                  )}
-                </div>
-              ))}
+                    )}
+                  </div>
+                );
+              })}
 
               <button
+                type="button"
                 onClick={handleShuffleSort}
-                className="flex h-full w-20 items-center justify-center border-r border-white/[0.08] text-white/45 transition-all hover:bg-white/[0.05] hover:text-white"
+                className="flex h-[48px] w-12 shrink-0 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.02] text-white/55 transition-all hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
               >
-                <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
+                <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
               </button>
 
               <button
+                type="button"
                 onClick={() => refetch()}
-                className="relative flex items-center gap-3 overflow-hidden rounded-r border border-white/15 bg-white/[0.08] px-9 font-bold text-white transition-all hover:bg-white/[0.15] active:scale-95"
+                className="flex h-[48px] shrink-0 items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.07] px-6 font-bold text-white transition-all hover:bg-white/[0.14] active:scale-95"
               >
-                <span className="text-xs uppercase tracking-widest relative z-10">{t('browse.sync')}</span>
-                <ArrowRight size={14} className="relative z-10" />
+                <span className="text-[11px] uppercase tracking-[0.18em]">{t('browse.sync')}</span>
+                <ArrowRight size={14} />
               </button>
             </div>
           </div>
 
           <div className="md:hidden flex flex-col gap-3">
-            <div data-browse-filter className="relative z-40 space-y-3 rounded-[18px] border border-white/[0.1] bg-black/60 p-3 shadow-2xl">
-              <div className="relative flex h-10 items-center rounded-lg border border-white/20 bg-[#0a0d12]">
-                <Search className="absolute left-3 w-4 h-4 text-white/20" />
+            <div data-browse-filter className="relative z-40 space-y-2.5 rounded-[20px] border border-white/[0.1] bg-[#0a0c10]/90 p-3 shadow-2xl">
+              <div className="relative flex h-10 items-center rounded-xl border border-white/[0.1] bg-[#07090d]">
+                <Search className="ml-3 mr-2.5 h-4 w-4 shrink-0 text-white/35" />
                 <input
                   type="text"
                   placeholder={t('browse.placeholder')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="h-full w-full bg-transparent pl-10 pr-9 text-[12px] font-medium text-white outline-none placeholder:text-white/30"
+                  className="h-full w-full bg-transparent pr-9 text-[12px] font-medium text-white outline-none placeholder:text-white/40"
                 />
                 {searchInput && (
                   <button
+                    type="button"
                     onClick={() => setSearchInput("")}
-                    className="absolute right-2 w-6 h-6 flex items-center justify-center hover:bg-white/5 rounded-full transition-colors"
+                    className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10"
                   >
-                    <X size={12} className="text-white/40" />
+                    <X size={12} />
                   </button>
                 )}
               </div>
 
               <div className="relative grid grid-cols-2 gap-2">
-                {[
-                  { label: t('browse.types'), key: "types", options: [{ label: t('browse.typesOptions.all'), value: "" }, { label: t('browse.typesOptions.tv'), value: "TV" }, { label: t('browse.typesOptions.movie'), value: "MOVIE" }, { label: t('browse.typesOptions.ova'), value: "OVA" }, { label: t('browse.typesOptions.ona'), value: "ONA" }, { label: t('browse.typesOptions.special'), value: "SPECIAL" }] },
-                  { label: t('browse.genres'), key: "genre", options: displayGenres },
-                  { label: t('browse.status'), key: "status", options: [{ label: t('browse.statusOptions.any'), value: "" }, { label: t('browse.statusOptions.releasing'), value: "RELEASING" }, { label: t('browse.statusOptions.finished'), value: "FINISHED" }, { label: t('browse.statusOptions.upcoming'), value: "NOT_YET_RELEASED" }] },
-                  { label: t('browse.advanced'), key: "advanced", active: filters.year || filters.season || filters.rating }
-                ].map(dd => (
-                  <div key={dd.key} className={`static group`}>
-                    <button
-                      onClick={() => setOpenDropdown(openDropdown === dd.key ? null : dd.key)}
-                      className={`flex h-10 w-full items-center justify-between rounded-lg border border-white/15 bg-black/30 px-4 transition-all hover:bg-white/5 ${openDropdown === dd.key ? "bg-white/[0.08]" : ""}`}
-                    >
-                      <span className={`text-[10px] uppercase tracking-[0.18em] font-medium transition-colors ${dd.active ? "text-discord-500" : "text-white/50"}`}>
-                        {dd.label}
-                      </span>
-                      <ChevronDown
-                        size={12}
-                        className={`text-white/30 transition-transform duration-300 ${openDropdown === dd.key ? "rotate-180 text-discord-500" : ""}`}
-                      />
-                    </button>
+                {dropdownConfigs.map(dd => {
+                  const isOpen = openDropdown === dd.key;
+                  return (
+                    <div key={dd.key} className="static group">
+                      <button
+                        type="button"
+                        onClick={() => setOpenDropdown(isOpen ? null : dd.key)}
+                        className={`flex h-10 w-full items-center justify-between rounded-xl border px-3.5 transition-all ${
+                          isOpen
+                            ? "border-white/85 bg-white/[0.08] text-white"
+                            : dd.active
+                              ? "border-white/25 bg-white/[0.05] text-white"
+                              : "border-white/[0.08] bg-white/[0.02] text-white/60 hover:bg-white/[0.05]"
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-[0.16em]">
+                          {dd.label}
+                        </span>
+                        <ChevronDown
+                          size={12}
+                          className={`transition-transform duration-200 ${isOpen ? "rotate-180 text-white" : "text-white/35"}`}
+                        />
+                      </button>
 
-                    {openDropdown === dd.key && (
-                      <>
-                        
+                      {isOpen && (
                         <div
-                          className={`absolute left-[-11px] right-[-11px] top-[calc(100%+56px)] z-100 rounded-[14px] border border-white/15 bg-black/[0.58] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150 ${dd.key === "genre"
-                              ? "w-auto max-h-[70vh] overflow-y-auto"
+                          className={`absolute left-[-11px] right-[-11px] top-[calc(100%+56px)] z-100 rounded-[24px] border border-white/[0.12] bg-[rgba(13,14,17,0.88)] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-[20px] backdrop-saturate-150 ${
+                            dd.key === "genre"
+                              ? "w-auto max-h-[55vh] overflow-y-auto"
                               : dd.key === "advanced"
-                                ? "w-auto"
-                                : "right-auto w-[178px]"
-                            }`}
+                                ? "w-auto max-h-[60vh] overflow-y-auto"
+                                : "right-auto w-[min(260px,calc(100vw-20px))]"
+                          }`}
                         >
-                          {(dd.key === "types" || dd.key === "status") && (
-                            <div className="flex flex-col gap-1">
-                              {dd.options.map(opt => (
-                                <button
-                                  key={opt.value}
-                                  onClick={() => {
-                                    if (dd.key === "types") {
-                                      handleTypeClick(opt.value);
-                                    } else {
-                                      setSingleFilter("status", filters.status === opt.value ? "" : opt.value);
-                                    }
-                                    setOpenDropdown(null);
-                                  }}
-                                  className={`flex w-full items-center justify-between rounded-[3px] border min-h-[35px] px-2 py-2 text-left text-[15px] leading-5 transition-all group ${dd.key === "types" ? (isTypeSelected(opt.value) ? "border-transparent bg-[#4a42d5] font-bold text-white" : "border-transparent text-white/95 hover:bg-white/10")
-                                      : filters.status === opt.value
-                                        ? "border-transparent bg-[#4a42d5] font-bold text-white"
-                                        : "border-transparent text-white/95 hover:bg-white/10"
-                                    }`}
-                                >
-                                  <span>{opt.label}</span>
-                                  {(dd.key === "types" ? isTypeSelected(opt.value) : filters.status === opt.value) && <Check size={10} />}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {dd.key === "genre" && (
-                            <div className="space-y-4 p-1">
-                              <div className="grid grid-cols-3 gap-2">
-                                {dd.options.map(opt => {
-                                  const isIncluded = filters.include.includes(opt);
-                                  const isExcluded = filters.exclude.includes(opt);
-                                  return (
-                                  <button
-                                    key={opt}
-                                    onClick={() => toggleGenre(opt)}
-                                    className={`flex items-center justify-between rounded-[3px] border min-h-[35px] px-2 py-2 text-left text-[15px] leading-5 transition-all group ${
-                                      isIncluded
-                                        ? 'border-transparent bg-[#4a42d5] font-bold text-white'
-                                        : isExcluded
-                                          ? 'border-red-500/30 bg-red-500/15 text-red-300'
-                                          : 'border-transparent text-white/95 hover:bg-white/10'
-                                      }`}
-                                  >
-                                    <span className={`truncate ${isExcluded ? 'line-through decoration-red-500/60' : ''}`}>{opt}</span>
-                                    {isIncluded && <Check size={9} className="shrink-0 text-white" />}
-                                    {isExcluded && <X size={9} className="shrink-0 text-red-400" />}
-                                  </button>
-                                  );
-                                })}
-                              </div>
-                               <div className="sticky bottom-0 mt-2 flex items-center justify-end gap-2 border-t border-white/10 bg-black/50 pt-3 pb-1 text-[9px] backdrop-blur">
-                                <button
-                                  onClick={handleReset}
-                                  className="px-4 py-1.5 uppercase tracking-widest text-textMuted hover:text-white transition-colors font-bold"
-                                >
-                                  {t('browse.reset')}
-                                </button>
-                                <button
-                                  onClick={() => setOpenDropdown(null)}
-                                   className="rounded border border-white/15 bg-white/[0.06] px-5 py-1.5 font-bold uppercase tracking-widest text-white transition-all hover:bg-white/10"
-                                >
-                                  {t('browse.close')}
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {dd.key === "advanced" && (
-                             <div className="w-full space-y-4 p-2">
-                              <div className="flex gap-2">
-                                {["season", "year"].map(key => (
-                                  <div key={key} className="flex-1">
-                                    <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] mb-1 px-1 font-bold">
-                                      {key}
-                                    </label>
-                                    <div className="relative">
-                                      <select
-                                        value={filters[key]}
-                                        onChange={e => setSingleFilter(key, e.target.value)}
-                                         className="h-9 w-full cursor-pointer appearance-none rounded-md border border-white/20 bg-black/50 px-2 pr-6 text-[15px] text-white outline-none transition-all hover:bg-white/[0.08]"
-                                      >
-                                        <option value="" className="bg-[#0d0d0d]">
-                                          {key === "season" ? t('browse.advancedOptions.season') : t('browse.advancedOptions.year')}
-                                        </option>
-                                        {key === "season"
-                                          ? ["WINTER", "SPRING", "SUMMER", "FALL"].map(s => (
-                                            <option key={s} value={s} className="bg-[#0d0d0d]">
-                                              {s}
-                                            </option>
-                                          ))
-                                          : Array.from({ length: 45 }, (_, i) => 2026 - i).map(y => (
-                                            <option key={y} value={y} className="bg-[#0d0d0d]">
-                                              {y}
-                                            </option>
-                                          ))}
-                                      </select>
-                                      <ChevronDown
-                                        size={8}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-white/20 pointer-events-none"
-                                      />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-3 pb-1">
-                                <div className="space-y-1.5">
-                                  <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] px-1 font-bold">
-                                    {t('browse.country')}
-                                  </label>
-                                  <div className="space-y-1 px-0.5">
-                                    {[{ label: t('browse.countryOptions.china'), v: "CN" }, { label: t('browse.countryOptions.japan'), v: "JP" }].map(c => (
-                                      <button
-                                        key={c.v}
-                                        onClick={() => toggleFilter("country", c.v)}
-                                        className="flex items-center gap-1.5 group w-full py-0.5"
-                                      >
-                                        <div
-                                          className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.country.includes(c.v)
-                                              ? "bg-discord-600 border-discord-600"
-                                              : "bg-white/5 border-white/10 group-hover:border-white/20"
-                                            }`}
-                                        >
-                                          {filters.country.includes(c.v) && (
-                                            <Check size={7} strokeWidth={4} className="text-white" />
-                                          )}
-                                        </div>
-                                        <span
-                                          className={`text-[15px] leading-5 transition-colors ${filters.country.includes(c.v)
-                                              ? "text-white/90"
-                                              : "text-white/85 group-hover:text-white"
-                                            }`}
-                                        >
-                                          {c.label}
-                                        </span>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <label className="block text-[11px] text-white/60 uppercase tracking-[0.2em] px-1 font-bold">
-                                    {t('browse.language')}
-                                  </label>
-                                  <div className="space-y-1 px-0.5">
-                                    {[{ label: t('browse.languageOptions.sub'), v: "SUB" }, { label: t('browse.languageOptions.dub'), v: "DUB" }].map(l => (
-                                      <label
-                                        key={l.v}
-                                        className="flex items-center gap-2 px-2 py-1.5 hover:bg-white/5 rounded-md cursor-pointer group transition-colors"
-                                      >
-                                        <div
-                                          onClick={() => toggleFilter("language", l.v)}
-                                          className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-all ${filters.language.includes(l.v)
-                                              ? "bg-discord-600 border-discord-600"
-                                              : "border-white/20 group-hover:border-white/40"
-                                            }`}
-                                        >
-                                          {filters.language.includes(l.v) && <Check size={10} strokeWidth={3} />}
-                                        </div>
-                                        <span
-                                          className={`text-[15px] leading-5 font-medium transition-colors ${filters.language.includes(l.v)
-                                              ? "text-white"
-                                              : "text-white/85 group-hover:text-white"
-                                            }`}
-                                        >
-                                          {l.label}
-                                        </span>
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="pt-2 border-t border-white/15 flex items-center justify-between">
-                                <button
-                                  onClick={() => setSingleFilter("onList", filters.excludeMyList ? "" : "false")}
-                                  className="flex items-center gap-1.5 group py-1"
-                                >
-                                  <div
-                                    className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.excludeMyList ? "bg-discord-600 border-discord-600" : "bg-white/5 border-white/10 group-hover:border-white/20"
-                                      }`}
-                                  >
-                                    {filters.excludeMyList && (
-                                      <Check size={7} strokeWidth={4} className="text-white" />
-                                    )}
-                                  </div>
-                                  <span
-                                    className={`text-[15px] leading-5 transition-colors ${filters.excludeMyList
-                                        ? "text-white/90"
-                                        : "text-white/85 group-hover:text-white"
-                                      }`}
-                                  >
-                                    {t('browse.excludeList')}
-                                  </span>
-                                </button>
-                                <button data-browse-glass-18plus-mobile onClick={() => setSingleFilter("isAdult", filters.isAdult ? "" : "true")} className="flex items-center gap-1.5 group py-1">
-                                  <div className={`w-2.5 h-2.5 rounded-[2px] border transition-all flex items-center justify-center ${filters.isAdult ? 'bg-[#ff3b3b] border-[#ff3b3b]' : 'bg-white/5 border-white/10 group-hover:border-white/20'}`}>
-                                    {filters.isAdult && <Check size={7} strokeWidth={4} className="text-white" />}
-                                  </div>
-                                  <span className={`text-[15px] leading-5 font-bold tracking-widest transition-colors ${filters.isAdult ? 'text-[#ff3b3b]' : 'text-[#ff3b3b]'}`}>18+</span>
-                                </button>
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={handleReset}
-                                    className="text-[9px] uppercase tracking-widest text-white/20 hover:text-white transition-colors"
-                                  >
-                                    {t('browse.reset')}
-                                  </button>
-                                  <button
-                                    onClick={() => setOpenDropdown(null)}
-                                     className="rounded border border-white/15 bg-white/[0.06] px-4 py-1 text-[9px] uppercase tracking-[0.2em] text-white/70 transition-all hover:bg-white/10"
-                                  >
-                                    {t('browse.close')}
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
+                          {renderDropdownContent(dd, { isMobile: true })}
                         </div>
-                      </>
-                    )}
-                  </div>
-                ))}
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex gap-2">
                 <button
+                  type="button"
                   onClick={handleShuffleSort}
-                  className="flex-1 h-10 flex items-center justify-center rounded border border-white/10 bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all"
+                  className="flex h-10 flex-1 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/55 transition-all hover:bg-white/[0.08] hover:text-white"
                 >
-                  <RefreshCw size={16} className={isFetching ? "animate-spin" : ""} />
+                  <RefreshCw size={15} className={isFetching ? "animate-spin" : ""} />
                 </button>
                 <button
+                  type="button"
                   onClick={() => refetch()}
-                  className="flex-2 h-10 border border-white/15 bg-white/[0.08] text-white flex items-center justify-center gap-3 rounded font-bold active:scale-95 transition-all overflow-hidden relative"
+                  className="flex h-10 flex-2 items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.08] font-bold text-white transition-all hover:bg-white/[0.14] active:scale-95"
                 >
-                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] relative z-10">{t('browse.sync')}</span>
-                  <ArrowRight size={14} className="relative z-10" />
+                  <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{t('browse.sync')}</span>
+                  <ArrowRight size={14} />
                 </button>
               </div>
             </div>
