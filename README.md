@@ -171,10 +171,24 @@ npm run verify:seo     # SEO deployment checks
 - [x] Email verification + Google sign-in
 - [x] Mana & ranks economy
 - [x] Fully automatic SEO catalog & sitemap
-- [ ] PWA install support
+- [x] PWA install support (manifest + service worker, standalone display)
+- [x] Episode countdown + release calendar
+- [ ] Episode spoiler shield (eye toggle: blur thumbnails & descriptions)
+- [ ] Watch order (full franchise chain with CURRENT position, remaining/upcoming)
+- [ ] Hide filler button + filler episode marking
+- [ ] Notify Me push notifications for new episodes (Web Push, free)
+- [ ] Quick Add to watchlist from anime cards
+- [ ] Watch-time stats surfaced on profile (easy access)
+- [ ] Tier list maker with shareable image
+- [ ] Floating mini player (browse while watching; PiP exists)
+- [ ] Offline watchlist / PWA offline cache (fix service worker conflict)
+- [ ] Per-anime share button (share banner + install prompt exist)
+- [ ] RSS feed for new episodes (important)
+- [ ] Request an anime button
+- [ ] AniList cover image resizing (TMDB resizing exists)
+- [ ] Speculation Rules prerender for instant page opens
 - [ ] Licensed self-hosted streaming (R2 + adaptive HLS) for owned/licensed content
-- [ ] Custom domain cutover
-
+- [ ] Custom domain cutover (domains owned, not set up yet)
 ---
 
 ## 📜 License / Use
