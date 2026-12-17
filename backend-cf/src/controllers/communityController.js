@@ -43,7 +43,7 @@ export const getPosts = async (req, res) => {
         { $match: filter },
         { $addFields: { score: { $subtract: [{ $size: { $ifNull: ['$likes', []] } }, { $size: { $ifNull: ['$dislikes', []] } }] } } },
         { $sort: sortOption }, { $skip: skip }, { $limit: limit }
-      ]).then(posts => CommunityPost.populate(posts, { path: 'author', select: 'username displayName profileId avatar userFrame userTitle role' })),
+      ]).then(posts => CommunityPost.populate(posts, { path: 'author', select: 'username displayName profileId avatar userFrame userTitle role mana' })),
       CommunityPost.countDocuments(filter)
     ]);
 
@@ -81,7 +81,7 @@ export const getPostById = async (req, res) => {
       { _id: req.params.postId, isDeleted: { $ne: true } },
       { $inc: { views: 1 } },
       { new: true }
-    ).populate('author', 'username displayName profileId avatar userFrame userTitle role').lean();
+    ).populate('author', 'username displayName profileId avatar userFrame userTitle role mana').lean();
 
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found' });
@@ -126,7 +126,7 @@ export const createPost = async (req, res) => {
     });
 
     const populatedPost = await CommunityPost.findById(post._id)
-      .populate('author', 'username displayName profileId avatar userFrame userTitle role')
+      .populate('author', 'username displayName profileId avatar userFrame userTitle role mana')
       .lean();
 
     res.status(201).json({
@@ -170,7 +170,7 @@ export const updatePost = async (req, res) => {
     await post.save();
 
     const updated = await CommunityPost.findById(post._id)
-      .populate('author', 'username displayName profileId avatar userFrame userTitle role')
+      .populate('author', 'username displayName profileId avatar userFrame userTitle role mana')
       .lean();
 
     res.json({
@@ -372,7 +372,7 @@ export const getComments = async (req, res) => {
       isDeleted: { $ne: true }
     })
       .sort({ createdAt: 1 })
-      .populate('author', 'username displayName profileId avatar userFrame userTitle role')
+      .populate('author', 'username displayName profileId avatar userFrame userTitle role mana')
       .lean();
 
     // Build threaded structure
@@ -475,7 +475,7 @@ export const addComment = async (req, res) => {
     }
 
     const populated = await CommunityComment.findById(comment._id)
-      .populate('author', 'username displayName profileId avatar userFrame userTitle role')
+      .populate('author', 'username displayName profileId avatar userFrame userTitle role mana')
       .lean();
 
     res.status(201).json({

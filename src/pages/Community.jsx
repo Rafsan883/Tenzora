@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import { useAuth } from "../hooks/useAuth";
 import { getCommunityPosts, createCommunityPost } from "../services/communityService";
 import DecoratedAvatar from "../components/user/DecoratedAvatar";
+import RankBadge from "../components/mana/RankBadge"; // RANK_BADGE_V1
 import { getCurrentProfileAppearance, getCurrentProfilePayload } from "../utils/profileCustomization";
 import {
   MessageSquare, ThumbsUp, Eye, Clock, TrendingUp, Flame, Plus, X,
@@ -309,7 +310,15 @@ function CreatePostModal({ isOpen, onClose, onCreated, user }) {
 // ==================== MAIN COMMUNITY PAGE ====================
 export default function Community() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const openAuthorProfile = (e, author) => {
+    const target = author?.profileId || author?.username;
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(`/user/${target}`);
+  };
   const [posts, setPosts] = useState([]);
   const [pagination, setPagination] = useState({});
   const [isLoading, setIsLoading] = useState(true);
@@ -487,10 +496,19 @@ export default function Community() {
                       <div className="flex-1 min-w-0">
                         {/* Author + Meta */}
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className="text-xs font-bold text-white/90 group-hover:text-white transition-colors">
+                          <span
+                            role="link"
+                            tabIndex={0}
+                            onClick={(e) => openAuthorProfile(e, post.author)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") openAuthorProfile(e, post.author);
+                            }}
+                            className="text-xs font-bold text-white/90 group-hover:text-white cursor-pointer transition-colors"
+                          >
                             {post.author?.displayName || post.author?.profileId || post.author?.username}
                           </span>
                           <RoleBadge role={post.author?.role} />
+                          <RankBadge mana={post.author?.mana} profileId={post.author?.profileId} username={post.author?.username} />
                           <span className="text-[10px] text-white/20">/</span>
                           <span className="text-[10px] text-white/40">{timeAgo(post.createdAt)}</span>
                           {post.isPinned && (

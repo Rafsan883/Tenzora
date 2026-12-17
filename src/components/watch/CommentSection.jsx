@@ -12,6 +12,7 @@ import { CommentBody } from "./comments/CommentBody";
 import { EditInputBox } from "./comments/EditInputBox";
 import { ReplyInputBox } from "./comments/ReplyInputBox";
 import DecoratedAvatar from "../user/DecoratedAvatar";
+import RankBadge from "../mana/RankBadge"; // RANK_BADGE_V1
 import { getCurrentProfileAppearance, getCurrentProfilePayload } from "../../utils/profileCustomization";
 
 export default function CommentSection(props) {
@@ -495,6 +496,7 @@ function CommentSectionBody({ animeId, episode, onTimestampClick, onLoginRequire
                                         {reply.isDeleted ? '[deleted]' : reply.bannedByRole ? '[restricted]' : (
                                             <Link to={`/user/${reply.user.profileId || reply.user.username}`} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity flex-wrap">
                                                 {reply.user.displayName || reply.user.profileId || reply.user.username}
+                                                <RankBadge mana={reply.user.mana} profileId={reply.user.profileId} username={reply.user.username} />
                                                 {reply.user.role === 'admin' && <span className="bg-purple-600 text-white text-[9px] px-1.5 py-0.5 rounded-[3px] uppercase tracking-wider font-black flex items-center gap-1 leading-none"><Crown size={10} fill="currentColor" /> ADMIN</span>}
                                                 {reply.user.role === 'moderator' && <span className="bg-discord-500 text-white text-[9px] px-1.5 py-0.5 rounded-[3px] uppercase tracking-wider font-black flex items-center gap-1 leading-none"><Shield size={10} fill="currentColor" /> MOD</span>}
                                             </Link>
@@ -872,6 +874,7 @@ function CommentSectionBody({ animeId, episode, onTimestampClick, onLoginRequire
                                         {comment.isDeleted ? '[deleted]' : comment.bannedByRole ? '[restricted]' : (
                                             <Link to={`/user/${comment.user.profileId || comment.user.username}`} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity flex-wrap">
                                                 {comment.user.displayName || comment.user.profileId || comment.user.username}
+                                                <RankBadge mana={comment.user.mana} profileId={comment.user.profileId} username={comment.user.username} />
                                                 {comment.user.role === 'admin' && <span className="bg-purple-600 text-white text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-[3px] uppercase tracking-wider font-black flex items-center gap-1 leading-none"><Crown size={10} fill="currentColor" /> ADMIN</span>}
                                                 {comment.user.role === 'moderator' && <span className="bg-discord-500 text-white text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-[3px] uppercase tracking-wider font-black flex items-center gap-1 leading-none"><Shield size={10} fill="currentColor" /> MOD</span>}
                                             </Link>

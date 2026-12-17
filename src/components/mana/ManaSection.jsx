@@ -102,15 +102,23 @@ export default function ManaSection({ profile }) {
   const { current, progress } = manaRankOf(mana);
   return (
     <section aria-label="Mana and ranks" className="mt-2">
+      {/* MANA_RANK_HOVER_ANIMATION_V1 */}
+      <style>{`
+        .mana-rank-icon{display:inline-block;transition:transform .35s cubic-bezier(.34,1.56,.64,1),filter .35s ease,opacity .35s ease;will-change:transform,filter}
+        .group:hover .mana-rank-icon,.group:active .mana-rank-icon{transform:translateY(-4px) scale(1.65) rotate(-4deg);filter:drop-shadow(0 0 6px currentColor) drop-shadow(0 0 16px currentColor);opacity:1;animation:manaRankFloat .9s ease-in-out infinite alternate}
+        .mana-rank-unlocked{filter:drop-shadow(0 0 3px currentColor)}
+        @keyframes manaRankFloat{from{margin-top:8px}to{margin-top:4px}}
+        @media (prefers-reduced-motion:reduce){.mana-rank-icon{transition:none;animation:none!important}}
+      `}</style>
       <button type="button" onClick={() => setOpen(true)} className="block w-full text-left">
         <div className="grid grid-cols-3 gap-y-5 sm:grid-cols-6">
           {MANA_RANKS_UI.map((r) => (
-            <div key={r.name} className="flex flex-col items-center px-1 text-center">
+            <div key={r.name} className="group flex flex-col items-center px-1 text-center">
               <span className={`text-[12.5px] font-bold sm:text-[13.5px] ${r.name === current.name ? "text-white" : "text-white/85"}`}>
                 {r.name}
               </span>
               <span className="mt-1 text-[11.5px] text-white/45">{r.label}</span>
-              <span className={`mt-2 text-[17px] leading-none ${r.color}`} aria-hidden="true">{r.icon}</span>
+              <span className={`mana-rank-icon mt-2 text-[17px] leading-none ${r.color} ${Number(mana)>=r.at?"mana-rank-unlocked":"opacity-45"}`} aria-hidden="true">{r.icon}</span>
             </div>
           ))}
         </div>

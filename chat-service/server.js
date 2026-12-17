@@ -73,6 +73,7 @@ const chatSchema = new mongoose.Schema({
   frame: { type: mongoose.Schema.Types.Mixed, default: null },
   title: { type: mongoose.Schema.Types.Mixed, default: null },
   role: { type: String, default: 'user' },
+  mana: { type: Number, default: 0 }, // RANK_BADGE_V1
   text: { type: String, required: true, maxlength: 500 },
   replyTo: {
     messageId: { type: String },
@@ -182,7 +183,22 @@ io.on('connection', async (socket) => {
   // Send recent chat history
   try {
     const history = await Chat.find().sort({ createdAt: -1 }).limit(100);
-    socket.emit('chat_history', history.reverse());
+    // RANK_BADGE_V1: badges show each sender's CURRENT Mana, not send-time Mana.
+    try {
+      const ids = [...new Set(history.map((m) => String(m.userId)).filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+      const users = await mongoose.connection.collection('users').find(
+        { _id: { $in: ids.map((id) => new mongoose.Types.ObjectId(id)) } },
+        { projection: { mana: 1 } }
+      ).toArray();
+      const manaById = new Map(users.map((u) => [String(u._id), Math.max(0, Math.floor(Number(u.mana) || 0))]));
+      socket.emit('chat_history', history.reverse().map((m) => {
+        const obj = m.toObject();
+        if (manaById.has(String(obj.userId))) obj.mana = manaById.get(String(obj.userId));
+        return obj;
+      }));
+    } catch {
+      socket.emit('chat_history', history.reverse());
+    }
   } catch (err) {
     console.error("Failed to load chat history:", err);
   }
@@ -226,6 +242,7 @@ io.on('connection', async (socket) => {
         frame: activeFrame,
         title: activeTitle,
         role: socket.role || 'user',
+        mana: Math.max(0, Math.floor(Number(latestUser.mana) || 0)), // RANK_BADGE_V1
         text: data.text.trim(),
         replyTo: data.replyTo || null
       });
@@ -240,6 +257,7 @@ io.on('connection', async (socket) => {
       const outgoingMessage = newMsg.toObject();
       const broadcastFrame = broadcastUser.userFrame ?? broadcastUser.frame ?? null;
       const broadcastTitle = broadcastUser.userTitle ?? broadcastUser.title ?? null;
+      outgoingMessage.mana = Math.max(0, Math.floor(Number(broadcastUser.mana) || 0)); // RANK_BADGE_V1
       outgoingMessage.avatar = broadcastUser.avatar || '';
       outgoingMessage.userFrame = broadcastFrame;
       outgoingMessage.userTitle = broadcastTitle;

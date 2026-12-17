@@ -16,6 +16,7 @@ import {
   ChevronDown, ChevronUp, Loader, AlertTriangle, Users, Tag, X
 } from "lucide-react";
 import DecoratedAvatar from "../components/user/DecoratedAvatar";
+import RankBadge from "../components/mana/RankBadge"; // RANK_BADGE_V1
 import { getCurrentProfileAppearance, getCurrentProfilePayload } from "../utils/profileCustomization";
 
 const CATEGORY_COLORS = {
@@ -168,6 +169,7 @@ function CommentItem({ comment, user, postId, onCommentAdded, onCommentDeleted, 
                 {comment.author?.displayName || comment.author?.profileId || comment.author?.username}
               </Link>
               <RoleBadge role={comment.author?.role} />
+              <RankBadge mana={comment.author?.mana} profileId={comment.author?.profileId} username={comment.author?.username} />
               <span className="text-[11px] text-white/30">{timeAgo(comment.createdAt)}</span>
             </div>
 
@@ -796,6 +798,7 @@ export default function CommunityPostDetail() {
                     {post.author?.displayName || post.author?.profileId || post.author?.username}
                   </Link>
                   <RoleBadge role={post.author?.role} />
+                  <RankBadge mana={post.author?.mana} profileId={post.author?.profileId} username={post.author?.username} />
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-white/45 mt-1">
                   <span className="flex items-center gap-1">

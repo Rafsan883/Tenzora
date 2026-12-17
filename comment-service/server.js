@@ -62,7 +62,8 @@ const commentSchema = new mongoose.Schema({
          userTitle: { type: mongoose.Schema.Types.Mixed, default: null },
          frame: { type: mongoose.Schema.Types.Mixed, default: null },
          title: { type: mongoose.Schema.Types.Mixed, default: null },
-         role: { type: String, default: 'user' }
+         role: { type: String, default: 'user' },
+         mana: { type: Number, default: 0 } // RANK_BADGE_V1
     },
     content: { type: String, required: true, maxlength: 3000 },
     likes: { type: Number, default: 0 },
@@ -87,7 +88,8 @@ const commentSchema = new mongoose.Schema({
             userTitle: { type: mongoose.Schema.Types.Mixed, default: null },
             frame: { type: mongoose.Schema.Types.Mixed, default: null },
             title: { type: mongoose.Schema.Types.Mixed, default: null },
-            role: { type: String, default: 'user' }
+            role: { type: String, default: 'user' },
+            mana: { type: Number, default: 0 } // RANK_BADGE_V1
         },
         content: { type: String, required: true, maxlength: 3000 },
         replyToId: { type: String, default: null },
@@ -117,6 +119,30 @@ const getLatestUser = async (userId) => {
     return mongoose.connection.collection('users').findOne({ _id: objectId });
 };
 
+// RANK_BADGE_V1: refresh each author's CURRENT server-side Mana for badges,
+// so old comments show today's rank, not the rank when posted.
+const enrichCommentMana = async (comments) => {
+    try {
+        const ids = new Set();
+        for (const c of comments) {
+            if (c.user?.id) ids.add(String(c.user.id));
+            for (const r of c.replies || []) if (r.user?.id) ids.add(String(r.user.id));
+        }
+        if (!ids.size) return comments;
+        const objectIds = [...ids].filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+        const users = await mongoose.connection.collection('users').find({ _id: { $in: objectIds } }, { projection: { mana: 1 } }).toArray();
+        const manaById = new Map(users.map((u) => [String(u._id), Math.max(0, Math.floor(Number(u.mana) || 0))]));
+        return comments.map((c) => {
+            const obj = typeof c.toObject === 'function' ? c.toObject() : c;
+            if (obj.user?.id && manaById.has(String(obj.user.id))) obj.user.mana = manaById.get(String(obj.user.id));
+            for (const r of obj.replies || []) {
+                if (r.user?.id && manaById.has(String(r.user.id))) r.user.mana = manaById.get(String(r.user.id));
+            }
+            return obj;
+        });
+    } catch { return comments; }
+};
+
 // Connect to MongoDB
 mongoose.connect(process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/anime')
     .then(() => console.log('Connected to MongoDB for Realtime Comments'))
@@ -137,7 +163,7 @@ app.get('/api/comments', async (req, res) => {
             .skip(parseInt(skip))
             .limit(parseInt(limit));
 
-        res.json(comments);
+        res.json(await enrichCommentMana(comments)); // RANK_BADGE_V1
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -150,7 +176,7 @@ app.get('/api/recent-comments', async (req, res) => {
         const comments = await Comment.find({ isDeleted: false })
             .sort({ createdAt: -1 })
             .limit(parseInt(limit));
-        res.json(comments);
+        res.json(await enrichCommentMana(comments)); // RANK_BADGE_V1
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -237,7 +263,8 @@ io.on('connection', (socket) => {
                      userTitle: activeTitle,
                      frame: activeFrame,
                      title: activeTitle,
-                     role: socket.user.role || 'user'
+                     role: socket.user.role || 'user',
+                     mana: Math.max(0, Math.floor(Number(latestUser.mana) || 0)) // RANK_BADGE_V1
                 },
                 content
             });
@@ -255,6 +282,7 @@ io.on('connection', (socket) => {
             const broadcastTitle = broadcastUser.userTitle ?? broadcastUser.title ?? null;
             broadcastComment.user = {
                 ...broadcastComment.user,
+                mana: Math.max(0, Math.floor(Number(broadcastUser.mana) || 0)), // RANK_BADGE_V1
                 avatar: broadcastUser.avatar || activeAvatar,
                 userFrame: broadcastFrame,
                 userTitle: broadcastTitle,
@@ -306,7 +334,8 @@ io.on('connection', (socket) => {
                      userTitle: activeTitle,
                      frame: activeFrame,
                      title: activeTitle,
-                     role: socket.user.role || 'user'
+                     role: socket.user.role || 'user',
+                    mana: Math.max(0, Math.floor(Number(latestUser.mana) || 0)) // RANK_BADGE_V1
                 },
                 content,
                 replyToId: replyToId || null
@@ -331,6 +360,7 @@ io.on('connection', (socket) => {
             if (broadcastReply) {
                 broadcastReply.user = {
                     ...broadcastReply.user,
+                    mana: Math.max(0, Math.floor(Number(broadcastUser.mana) || 0)), // RANK_BADGE_V1
                     avatar: broadcastUser.avatar || activeAvatar,
                     userFrame: broadcastFrame,
                     userTitle: broadcastTitle,

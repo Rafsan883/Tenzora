@@ -1,15 +1,24 @@
 import { useState, useEffect } from "react";
 import { io } from "socket.io-client";
 import { Clock } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getAnimeDetails } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import DecoratedAvatar from "./user/DecoratedAvatar";
+import RankBadge from "./mana/RankBadge"; // RANK_BADGE_V1
 
 const SOCKET_URL = import.meta.env.VITE_COMMENT_API_URL || "http://localhost:4000";
 
 const LiveComments = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const openAuthorProfile = (e, comment) => {
+    const target = comment.user?.profileId || comment.profileId || comment.user?.username || comment.username;
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(`/user/${target}`);
+  };
   const [comments, setComments] = useState([]);
   const [animeTitles, setAnimeTitles] = useState({});
 
@@ -121,9 +130,20 @@ const LiveComments = () => {
                       className="rounded-full border border-yellow-500"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm font-bold truncate">
-                        {comment.user?.displayName || comment.user?.profileId || comment.user?.username}
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p
+                          role="link"
+                          tabIndex={0}
+                          onClick={(e) => openAuthorProfile(e, comment)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") openAuthorProfile(e, comment);
+                          }}
+                          className="text-white text-sm font-bold truncate cursor-pointer"
+                        >
+                          {comment.user?.displayName || comment.user?.profileId || comment.user?.username}
+                        </p>
+                        <RankBadge mana={comment.user?.mana ?? comment.mana} profileId={comment.user?.profileId} username={comment.user?.username || comment.username} />
+                      </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-white/50">
                         <Clock size={10} />
                         <span>{formatTimeAgo(comment.createdAt)}</span>

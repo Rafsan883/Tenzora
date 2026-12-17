@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { GiphyFetch } from "@giphy/js-fetch-api";
 import { Grid } from "@giphy/react-components";
 import DecoratedAvatar from '../components/user/DecoratedAvatar';
+import RankBadge from '../components/mana/RankBadge'; // RANK_BADGE_V1
 import { getCurrentProfilePayload } from '../utils/profileCustomization';
 
 const gf = new GiphyFetch(import.meta.env.VITE_GIPHY_API_KEY);
@@ -308,6 +309,7 @@ export default function ChatRoom() {
  </>
  )}
  </Link>
+ <RankBadge mana={msg.mana ?? (isMe ? user?.mana : 0)} profileId={msg.profileId} username={msg.username} />
  <span className="text-[10px] text-white/30 font-medium tracking-wide">{formatTime(msg.createdAt)}</span>
  </div>
  
